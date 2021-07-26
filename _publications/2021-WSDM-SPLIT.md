@@ -9,5 +9,6 @@ citation: 'Xu, Y., Mahajan, D., Manrao, L., Sharma, A., & Kiciman, E., 2021, Mar
 ---
 
 [Slides](https://yanboxu.github.io/files/presentation.pptx)
+
 [Poster](https://yanboxu.github.io/files/split-treatment%20poster.pdf)
 
