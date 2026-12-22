@@ -40,3 +40,18 @@
 .learning-metrics .card-header{margin-bottom:21px}
 @media(max-width:740px){.guess-row{align-items:flex-start;gap:12px}.guess-toggle{font-size:.82rem;padding:10px 12px}.guess-row p{font-size:.74rem}.question-time{padding:10px 11px;gap:5px;margin-bottom:15px}.question-time>div{gap:6px}.question-time strong{font-size:1rem}.metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}.metrics-grid strong{font-size:1.35rem}.metrics-note{font-size:.78rem}.question-dot.guessed:before{width:9px;height:9px;font-size:7px;left:1px;bottom:1px}}
 @media(max-width:420px){.guess-row{flex-direction:column;gap:9px}.guess-row p{max-width:none}.question-time{align-items:flex-start}.question-time>div{width:100%}.question-time strong{margin-left:auto}.metrics-grid{gap:19px 12px}}
+
+/* Private progress sync and explicit cross-device conflict choices. */
+.sync-card details>summary{cursor:pointer;font-weight:650;margin-bottom:14px}
+.sync-card details[open]>summary{margin-bottom:18px}
+.sync-card .form-grid{max-width:780px}
+.sync-card input[type=password]{font-family:ui-monospace,monospace}
+.sync-card .status-line{overflow-wrap:anywhere}
+.sync-conflict{border:1px solid #ead2a7;background:var(--orange-soft);padding:20px;border-radius:12px;margin-bottom:18px}
+.sync-conflict .grid-2{gap:16px;margin:16px 0}
+.sync-conflict .grid-2>div{padding:14px;background:#fff9ef;border-radius:8px;overflow-wrap:anywhere}
+.sync-conflict p{font-size:.875rem;margin-bottom:12px}
+.sync-conflict .grid-2 p{margin:8px 0 0}
+.sync-top-action{white-space:nowrap}
+@media(max-width:1000px){.topbar{height:auto;min-height:83px;padding-top:15px;padding-bottom:15px}.top-actions{flex-wrap:wrap;justify-content:flex-end;gap:8px 12px}.sync-top-action{font-size:.75rem}}
+@media(max-width:740px){.sync-card .card-header{flex-direction:column}.sync-card .button-row{align-items:stretch}.sync-card .button-row .button{flex:1 1 180px}.sync-conflict{padding:16px}.sync-conflict .grid-2{grid-template-columns:1fr}.sync-top-action{display:none}}

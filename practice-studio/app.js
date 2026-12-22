@@ -3,9 +3,10 @@
   const root = document.getElementById('app');
   const E = window.AMC8Engine;
   const T = window.AMC8Timing;
+  const S = window.AMC8Sync;
   const dataset = window.AMC8_BANK;
   const practiceDataset = window.AMC10_BANK;
-  if (!E || !T || !dataset || !Array.isArray(dataset.questions) || !dataset.questions.length || !practiceDataset || !Array.isArray(practiceDataset.questions) || !practiceDataset.questions.length) {
+  if (!E || !T || !S || !dataset || !Array.isArray(dataset.questions) || !dataset.questions.length || !practiceDataset || !Array.isArray(practiceDataset.questions) || !practiceDataset.questions.length) {
     root.innerHTML = '<main class="boot-screen"><h1>The study files could not load.</h1><p>Keep all of the app files together and launch the site with the included local start script.</p></main>';
     return;
   }
@@ -27,8 +28,12 @@
   const tierRanges = { bridge: '#8–9', core: '#10–15', stretch: '#16–18' };
   const qaTag = (new URLSearchParams(location.search).get('qa') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
   const STORAGE_KEY = 'albert-amc8-studio-v1' + (qaTag ? '-qa-' + qaTag : '');
+  const SYNC_KEY = STORAGE_KEY + '-github-sync';
+  const SYNC_TOKEN_KEY = SYNC_KEY + '-token';
+  const SYNC_RECOVERY_KEY = SYNC_KEY + '-recovery';
   const letters = ['A', 'B', 'C', 'D', 'E'];
   let storageError = '';
+  let savedStateText = null;
   let state = loadState();
   let toastTimer;
   let submitting = false;
@@ -40,6 +45,17 @@
   let questionRenderToken = 0;
   let questionLoadFailed = false;
   let pageIsActive = true;
+  let crossTabBlocked = false;
+  let startupPending = false;
+  let syncMeta = readSyncMeta();
+  let syncToken = readSyncToken();
+  let syncInFlight = null;
+  let syncGeneration = 0;
+  let syncConflict = null;
+  let syncMessage = '';
+  let syncLastAttempt = 0;
+  let syncForegroundPending = false;
+  const syncClient = S.createClient({ validate: validState });
   const ui = {
     filters: { search: '', year: '', topic: '', tier: '', status: '' },
     libraryPage: 1,
@@ -100,6 +116,7 @@
   function loadState() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
+      savedStateText = saved;
       if (!saved) return E.defaultState();
       const result = E.validateImport(JSON.parse(saved), bank);
       if (result.ok) return result.state;
@@ -111,10 +128,15 @@
     }
   }
   function saveState() {
+    if (studyBlocked()) return false;
     questionTimer.flush();
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (localStorage.getItem(STORAGE_KEY) !== savedStateText) { blockOtherTab(); return false; }
+      const serialized = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, serialized);
+      savedStateText = serialized;
       if (storageError && storageError.includes('could not save')) storageError = '';
+      updateSyncStatus();
       return true;
     } catch (error) {
       storageError = 'This browser could not save progress. Export a backup in Settings before closing the app.';
@@ -123,6 +145,242 @@
       toast(storageError);
       return false;
     }
+  }
+
+  function validState(raw) {
+    const result = E.validateImport(raw, bank);
+    if (!result.ok) throw new Error(result.errors.join(' '));
+    return result.state;
+  }
+  function readSyncMeta() {
+    if (qaTag) return null;
+    try {
+      const value = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+      if (!value || !value.config || typeof value.config.owner !== 'string' || typeof value.config.repo !== 'string') return null;
+      return { config: { owner: value.config.owner, repo: value.config.repo, ...(typeof value.config.branch === 'string' ? { branch: value.config.branch } : {}) }, baseline: value.baseline ? validState(value.baseline) : null, sha: typeof value.sha === 'string' ? value.sha : null, lastSyncedAt: typeof value.lastSyncedAt === 'string' ? value.lastSyncedAt : null };
+    } catch (error) { return null; }
+  }
+  function readSyncToken() {
+    if (qaTag || !syncMeta) return '';
+    try { return sessionStorage.getItem(SYNC_TOKEN_KEY) || localStorage.getItem(SYNC_TOKEN_KEY) || ''; }
+    catch (error) { return ''; }
+  }
+  function studyBlocked() { return startupPending || crossTabBlocked || !!syncConflict; }
+  function snapshotState() {
+    if (localStorage.getItem(STORAGE_KEY) !== savedStateText) { blockOtherTab(); throw new Error('Another tab changed progress. Reload this tab before syncing.'); }
+    questionTimer.flush();
+    return validState(state);
+  }
+  function syncDirty() { return !!syncMeta && (!syncMeta.baseline || S.canonical(state) !== S.canonical(syncMeta.baseline)); }
+  function syncLabel() {
+    if (crossTabBlocked) return 'Another tab changed progress';
+    if (storageError) return 'Check local storage';
+    if (qaTag || !syncMeta) return 'Saved on this device';
+    if (syncConflict) return 'Sync needs your choice';
+    if (syncInFlight || startupPending) return 'Syncing with GitHub…';
+    if (!syncToken) return 'Connect to resume sync';
+    if (syncMessage) return 'Not yet synced';
+    if (syncDirty()) return 'Saved here · sync pending';
+    return syncMeta.lastSyncedAt ? 'Synced ' + new Date(syncMeta.lastSyncedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Ready to sync';
+  }
+  function updateSyncStatus() {
+    const badge = document.querySelector('.local-badge');
+    if (badge) badge.textContent = syncLabel();
+    const status = document.getElementById('sync-status');
+    if (status) status.textContent = syncMessage || syncLabel();
+    document.querySelectorAll('[data-action="sync-now"], [data-action="sync-switch"]').forEach(button => { button.disabled = !!syncInFlight || !!syncConflict || crossTabBlocked || !syncToken; });
+  }
+  function persistSyncBaseline(value, remote) {
+    syncMeta = { config: { ...syncMeta.config, branch: remote.branch || syncMeta.config.branch }, baseline: validState(value), sha: remote.sha, lastSyncedAt: new Date().toISOString() };
+    localStorage.setItem(SYNC_KEY, JSON.stringify(syncMeta));
+  }
+  function stopForReplacement() {
+    pauseQuestionTime();
+    readyQuestion = null;
+    questionRenderToken++;
+  }
+  function applySyncedState(value) {
+    const next = validState(value);
+    stopForReplacement();
+    if (crossTabBlocked || localStorage.getItem(STORAGE_KEY) !== savedStateText) { blockOtherTab(); throw new Error('Another tab changed progress. Reload this tab before syncing.'); }
+    const serialized = JSON.stringify(next);
+    localStorage.setItem(STORAGE_KEY, serialized);
+    savedStateText = serialized;
+    state = next;
+  }
+  function preserveConflictCopies(local, remote) {
+    const copies = { savedAt: new Date().toISOString(), thisDevice: validState(local), github: remote.state ? validState(remote.state) : null };
+    localStorage.setItem(SYNC_RECOVERY_KEY, JSON.stringify(copies));
+    return copies;
+  }
+  function showSyncConflict(remote) {
+    stopForReplacement();
+    const local = snapshotState();
+    syncConflict = { remote, local, recoverySaved: false };
+    try { preserveConflictCopies(local, remote); syncConflict.recoverySaved = true; }
+    catch (error) { syncMessage = 'The browser could not save recovery copies. Export both copies before choosing one.'; }
+    if (!startupPending) go('settings');
+  }
+  function blockOtherTab() {
+    if (crossTabBlocked) return;
+    crossTabBlocked = true;
+    syncGeneration++;
+    stopForReplacement();
+    syncMessage = 'Another studio tab changed saved progress. This tab is paused to protect both copies. Export this tab’s copy if needed, then reload.';
+    if (!startupPending) renderSettings();
+  }
+  function clearSyncConnection() {
+    syncGeneration++;
+    syncToken = '';
+    syncMeta = null;
+    syncConflict = null;
+    syncMessage = '';
+    sessionStorage.removeItem(SYNC_TOKEN_KEY);
+    localStorage.removeItem(SYNC_TOKEN_KEY);
+    localStorage.removeItem(SYNC_KEY);
+  }
+  async function reconcileSync(remote, generation) {
+    if (generation !== syncGeneration || crossTabBlocked) return false;
+    if (preparing || submissionConfirmationOpen || document.querySelector('dialog[open]')) return false;
+    const local = snapshotState();
+    const plan = S.planSync(local, remote.state, syncMeta.baseline);
+    if (plan.action === 'conflict') { showSyncConflict(remote); return false; }
+    if (plan.action === 'push') {
+      const sent = local;
+      const receipt = await syncClient.write(syncMeta.config, syncToken, sent, remote.sha);
+      if (generation !== syncGeneration || crossTabBlocked) return false;
+      persistSyncBaseline(sent, receipt);
+    } else if (plan.action === 'pull') {
+      applySyncedState(remote.state);
+      persistSyncBaseline(remote.state, remote);
+      if (!startupPending) resumeStudyUI();
+    } else persistSyncBaseline(local, remote);
+    syncMessage = '';
+    return true;
+  }
+  function handleSyncError(error) {
+    syncMessage = error && error.message ? error.message : 'GitHub could not be reached. Progress remains saved on this device.';
+    if (error && error.code === 'auth') {
+      syncToken = '';
+      try { sessionStorage.removeItem(SYNC_TOKEN_KEY); localStorage.removeItem(SYNC_TOKEN_KEY); } catch (ignored) {}
+    }
+  }
+  async function syncNow(reason) {
+    if (qaTag || !syncMeta || !syncToken || crossTabBlocked || storageError || syncConflict) { updateSyncStatus(); return false; }
+    if (syncInFlight) {
+      const running = syncInFlight;
+      await running;
+      if (['manual', 'switch', 'completed'].includes(reason)) return syncNow(reason);
+      return false;
+    }
+    if (submissionConfirmationOpen || preparing || document.querySelector('dialog[open]')) return false;
+    if (reason === 'foreground' && Date.now() - syncLastAttempt < 15000) return false;
+    const generation = syncGeneration;
+    syncLastAttempt = Date.now();
+    const work = (async () => {
+      try {
+        const remote = await syncClient.read(syncMeta.config, syncToken);
+        return await reconcileSync(remote, generation);
+      } catch (error) {
+        if (generation !== syncGeneration) return false;
+        if (error && error.code === 'conflict') {
+          try {
+            const remote = await syncClient.read(syncMeta.config, syncToken);
+            if (generation === syncGeneration && !crossTabBlocked) showSyncConflict(remote);
+          } catch (readError) { handleSyncError(readError); }
+        } else handleSyncError(error);
+        return false;
+      }
+    })();
+    syncInFlight = work;
+    updateSyncStatus();
+    try { return await work; }
+    finally { if (syncInFlight === work) syncInFlight = null; updateSyncStatus(); }
+  }
+  async function connectSync(event) {
+    event.preventDefault();
+    if (qaTag || crossTabBlocked || syncInFlight) return;
+    if (storageError) { syncMessage = 'Resolve the saved-progress error before connecting. Export the existing copy or restore a valid backup first.'; updateSyncStatus(); return; }
+    const form = event.target;
+    const values = new FormData(form);
+    const config = { owner: String(values.get('owner') || '').trim(), repo: String(values.get('repo') || '').trim() };
+    const token = String(values.get('token') || '').trim();
+    const remember = values.get('remember') === 'on';
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    const generation = ++syncGeneration;
+    const work = (async () => {
+      try {
+        const remote = await syncClient.read(config, token);
+        if (generation !== syncGeneration || crossTabBlocked) return false;
+        const same = syncMeta && syncMeta.config.owner.toLowerCase() === config.owner.toLowerCase() && syncMeta.config.repo.toLowerCase() === config.repo.toLowerCase();
+        syncMeta = { config: { ...config, branch: remote.branch }, baseline: same ? syncMeta.baseline : null, sha: same ? syncMeta.sha : null, lastSyncedAt: same ? syncMeta.lastSyncedAt : null };
+        sessionStorage.removeItem(SYNC_TOKEN_KEY);
+        localStorage.removeItem(SYNC_TOKEN_KEY);
+        (remember ? localStorage : sessionStorage).setItem(SYNC_TOKEN_KEY, token);
+        localStorage.setItem(SYNC_KEY, JSON.stringify(syncMeta));
+        syncToken = token;
+        form.elements.token.value = '';
+        syncMessage = '';
+        syncConflict = null;
+        return await reconcileSync(remote, generation);
+      } catch (error) { handleSyncError(error); return false; }
+    })();
+    syncInFlight = work;
+    updateSyncStatus();
+    try { await work; }
+    finally { if (syncInFlight === work) syncInFlight = null; if (route().name === 'settings') renderSettings(); else updateSyncStatus(); }
+  }
+  function copySummary(value) {
+    if (!value) return 'No saved GitHub progress file.';
+    const active = value.activeSession;
+    const latest = value.sessions.reduce((date, s) => !date || s.submittedAt > date ? s.submittedAt : date, null);
+    return value.sessions.length + ' completed sessions' + (latest ? ' · latest ' + new Date(latest).toLocaleString() : '') + ' · ' + Object.keys(value.notes || {}).length + ' notes' + (active ? ' · In progress: ' + active.label + ' (' + Object.keys(active.answers || {}).length + '/' + active.questionIds.length + ' answered, viewing question ' + ((active.currentIndex || 0) + 1) + ')' : ' · No unfinished session');
+  }
+  function syncSettingsCard() {
+    if (qaTag) return '<section class="card section-gap"><h2>Sync across devices</h2><p class="muted">GitHub sync is disabled in this isolated test workspace.</p></section>';
+    const config = syncMeta ? syncMeta.config : { owner: 'yanboxu', repo: 'practice-studio-progress' };
+    const blocked = crossTabBlocked ? '<div class="notice error"><p>' + h(syncMessage) + '</p><button class="button" data-action="reload-studio">Reload this tab</button><button class="button" data-action="export">Export this copy</button></div>' : '';
+    const conflict = syncConflict ? '<div class="sync-conflict" role="alert"><h3>Both devices have different work</h3><p>Choose which complete copy to continue with. Answers and timers are kept together. ' + (syncConflict.recoverySaved ? 'Both copies are saved in this browser for recovery.' : 'Export each available copy before choosing.') + '</p><div class="grid-2"><div><strong>This device</strong><p>' + h(copySummary(syncConflict.local)) + '</p></div><div><strong>GitHub</strong><p>' + h(copySummary(syncConflict.remote.state)) + '</p></div></div><div class="button-row"><button class="button primary" data-action="sync-use-remote"' + (!syncConflict.remote.state || !syncConflict.recoverySaved ? ' disabled' : '') + '>Use GitHub copy</button><button class="button" data-action="sync-use-local"' + (!syncConflict.recoverySaved ? ' disabled' : '') + '>Upload this device’s copy</button><button class="button ghost" data-action="sync-export-local">Export this device copy</button><button class="button ghost" data-action="sync-export-remote"' + (!syncConflict.remote.state ? ' disabled' : '') + '>Export GitHub copy</button></div></div>' : '';
+    return '<section class="card section-gap sync-card"><div class="card-header"><div><h2>Sync across devices</h2><p class="muted small">Keep progress in a private GitHub repository and continue on another computer.</p></div><span class="pill">Private GitHub sync</span></div>' + blocked + conflict + '<p id="sync-status" class="status-line" role="status">' + h(syncMessage || syncLabel()) + '</p>' + (syncMeta ? '<p class="small">Connected location: <strong>' + h(config.owner + '/' + config.repo) + '</strong></p><div class="button-row"><button class="button primary" data-action="sync-now"' + (!syncToken || syncConflict || syncInFlight || crossTabBlocked ? ' disabled' : '') + '>Sync now</button><button class="button" data-action="sync-switch"' + (!syncToken || syncConflict || syncInFlight || crossTabBlocked ? ' disabled' : '') + '>Save &amp; switch device</button><button class="button ghost" data-action="sync-disconnect">Disconnect this browser</button><button class="button ghost" data-action="sync-export-local">Export last device recovery</button><button class="button ghost" data-action="sync-export-remote">Export last GitHub recovery</button></div>' : '') + '<details class="section-gap"' + (!syncToken ? ' open' : '') + '><summary>' + (syncMeta ? 'Reconnect or change connection' : 'Connect this browser') + '</summary><p class="muted small">On GitHub, create a fine-grained access token for only <strong>' + h(config.repo) + '</strong>, with <strong>Contents: Read and write</strong>. Paste it here on each device. The token stays separate from progress backups and is sent only to GitHub.</p><p class="small"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a fine-grained token on GitHub</a> · <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens" target="_blank" rel="noopener noreferrer">Setup guidance</a></p><form id="github-sync-form" class="form-grid"><div class="field-row"><label class="field">GitHub owner<input name="owner" value="' + h(config.owner) + '" required maxlength="100" autocomplete="off"></label><label class="field">Private repository<input name="repo" value="' + h(config.repo) + '" required maxlength="100" autocomplete="off"></label></div><label class="field">GitHub access token<input type="password" name="token" required autocomplete="off" spellcheck="false" placeholder="Paste your fine-grained token"></label><label class="checkbox"><input type="checkbox" name="remember"><span>Keep connected on this browser. This saves the token on this device; use only on your own computer.</span></label><div><button class="button primary" type="submit"' + (crossTabBlocked || syncInFlight ? ' disabled' : '') + '>Connect &amp; sync</button></div></form></details><p class="hint section-gap">While the studio is open, sync checks every minute and after each completed session. Before moving computers, choose Save &amp; switch device and wait for confirmation. Sync needs an internet connection and does not run after the browser closes. Source PDFs are cached separately on each computer.</p></section>';
+  }
+  async function resolveSyncConflict(useLocal) {
+    if (!syncConflict || !syncToken || syncInFlight || crossTabBlocked) return;
+    const choice = syncConflict;
+    const generation = syncGeneration;
+    const work = (async () => {
+      try {
+        const remote = await syncClient.read(syncMeta.config, syncToken);
+        if (generation !== syncGeneration || crossTabBlocked) return false;
+        if (remote.sha !== choice.remote.sha) { showSyncConflict(remote); syncMessage = 'GitHub changed again. Review the updated copies before choosing.'; return false; }
+        try { preserveConflictCopies(choice.local, remote); }
+        catch (error) {
+          if (!(choice.localExported && (!remote.state || choice.remoteExported))) throw new Error('Export each available recovery copy before choosing. The browser cannot save them locally.');
+        }
+        if (useLocal) {
+          const receipt = await syncClient.write(syncMeta.config, syncToken, choice.local, remote.sha);
+          if (generation !== syncGeneration || crossTabBlocked) return false;
+          persistSyncBaseline(choice.local, receipt);
+        } else {
+          if (!remote.state) throw new Error('There is no GitHub copy to restore.');
+          applySyncedState(remote.state);
+          persistSyncBaseline(remote.state, remote);
+        }
+        syncConflict = null;
+        syncMessage = '';
+        resumeStudyUI();
+        return true;
+      } catch (error) { handleSyncError(error); return false; }
+    })();
+    syncInFlight = work;
+    updateSyncStatus();
+    try { await work; }
+    finally { if (syncInFlight === work) syncInFlight = null; if (route().name === 'settings') renderSettings(); else updateSyncStatus(); }
+  }
+  function downloadJson(value, filename) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
   function toast(message) {
     const el = document.getElementById('toast');
@@ -150,8 +408,17 @@
     const name = state.profile.name || 'Albert';
     const activeBanner = state.activeSession && current !== 'session' ? '<div class="notice"><p><strong>' + h(state.activeSession.label) + '</strong> is in progress.' + (state.activeSession.timed ? ' The timer is still running.' : ' Your answers are saved.') + '</p><a href="#session" class="button primary small">Continue</a></div>' : '';
     const errorBanner = storageError ? '<div class="notice error" role="alert"><p>' + h(storageError) + '</p><a class="button small" href="#settings">Settings</a></div>' : '';
-    root.innerHTML = '<aside class="sidebar"><a class="brand" href="#home" aria-label="AMC 8 Studio home"><div class="brand-mark">A8</div><div><div class="brand-title">AMC 8 Studio</div><div class="brand-subtitle">' + h(name) + '’s study space</div></div></a><div class="nav-label">Your workspace</div><nav class="nav-list" aria-label="Main navigation">' + navLink('home', 'Home', 'home', current) + navLink('papers', 'AMC 8 full tests', 'test', current) + navLink('daily', 'Daily practice', 'spark', current) + navLink('library', 'AMC 10 practice', 'books', current) + navLink('progress', 'Progress', 'chart', current) + navLink('settings', 'Settings', 'settings', current) + '</nav><div class="sidebar-note"><strong>A little practice, every day.</strong>Make time to understand a solution, not just to choose an answer.</div></aside><div class="workspace"><header class="topbar"><div class="breadcrumb">AMC 8 Studio <span aria-hidden="true"> / </span> <strong>' + h(labels[current] || 'Home') + '</strong></div><div class="top-actions"><span class="local-badge">' + icon('save') + (storageError ? 'Check local storage' : 'Saved on this device') + '</span><div class="avatar" aria-label="' + h(name) + '">' + h(name.charAt(0).toUpperCase()) + '</div></div></header><main id="main" tabindex="-1">' + errorBanner + activeBanner + content + '<footer class="app-footer"><span>Problems © Mathematical Association of America. Source: <a href="https://live.poshenloh.com/past-contests/amc8" target="_blank" rel="noopener noreferrer">LIVE by Po-Shen Loh</a> · AMC 8 &amp; AMC 10.</span><span>Personal study · Progress stays in this browser</span></footer></main></div>';
+    root.innerHTML = '<aside class="sidebar"><a class="brand" href="#home" aria-label="AMC 8 Studio home"><div class="brand-mark">A8</div><div><div class="brand-title">AMC 8 Studio</div><div class="brand-subtitle">' + h(name) + '’s study space</div></div></a><div class="nav-label">Your workspace</div><nav class="nav-list" aria-label="Main navigation">' + navLink('home', 'Home', 'home', current) + navLink('papers', 'AMC 8 full tests', 'test', current) + navLink('daily', 'Daily practice', 'spark', current) + navLink('library', 'AMC 10 practice', 'books', current) + navLink('progress', 'Progress', 'chart', current) + navLink('settings', 'Settings', 'settings', current) + '</nav><div class="sidebar-note"><strong>A little practice, every day.</strong>Make time to understand a solution, not just to choose an answer.</div></aside><div class="workspace"><header class="topbar"><div class="breadcrumb">AMC 8 Studio <span aria-hidden="true"> / </span> <strong>' + h(labels[current] || 'Home') + '</strong></div><div class="top-actions"><span class="local-badge">' + icon('save') + h(syncLabel()) + '</span><div class="avatar" aria-label="' + h(name) + '">' + h(name.charAt(0).toUpperCase()) + '</div></div></header><main id="main" tabindex="-1">' + errorBanner + activeBanner + content + '<footer class="app-footer"><span>Problems © Mathematical Association of America. Source: <a href="https://live.poshenloh.com/past-contests/amc8" target="_blank" rel="noopener noreferrer">LIVE by Po-Shen Loh</a> · AMC 8 &amp; AMC 10.</span><span>Personal study · Private sync is optional</span></footer></main></div>';
     document.title = name + '’s AMC 8 Studio · ' + (labels[current] || 'Home');
+    if (syncMeta && !qaTag) {
+      const action = document.createElement('button');
+      action.className = 'button small sync-top-action';
+      action.dataset.action = syncConflict ? 'sync-open' : 'sync-switch';
+      action.textContent = syncConflict ? 'Review sync' : 'Save & switch device';
+      action.disabled = !syncConflict && (!syncToken || !!syncInFlight || crossTabBlocked);
+      document.querySelector('.top-actions').prepend(action);
+    }
+    updateSyncStatus();
   }
   function heading(title, subtitle, action) {
     return '<div class="page-heading"><div><div class="eyebrow">Your AMC 8 journey</div><h1>' + h(title) + '</h1>' + (subtitle ? '<p>' + h(subtitle) + '</p>' : '') + '</div>' + (action || '') + '</div>';
@@ -305,10 +572,13 @@
     shell(content, 'progress');
   }
   function renderSettings() {
-    const content = heading('Make this space yours', 'Set the plan, keep a backup, and prepare the source papers for offline practice.') + '<div class="grid-2"><section class="card"><h2>Your study plan</h2><form id="settings-form" class="form-grid section-gap"><label class="field">Learner’s name<input name="name" value="' + h(state.profile.name) + '" maxlength="80" required></label><div class="field-row"><label class="field">Contest date<input name="contestDate" type="date" value="' + h(state.profile.contestDate) + '" required><span class="help">Official 2027 window: January 21–27. Choose Albert’s actual date.</span></label><label class="field">Daily question count<select name="dailyCount">' + [5, 8, 10, 12, 15, 20, 25].map(n => '<option value="' + n + '"' + (state.profile.dailyCount === n ? ' selected' : '') + '>' + n + ' questions</option>').join('') + '</select><span class="help">A started daily set stays unchanged.</span></label></div><label class="checkbox"><input type="checkbox" name="reserveRecent"' + (state.profile.reserveRecent ? ' checked' : '') + '><span>Remind me to save the 2025 and 2026 full AMC 8 papers for the final week.</span></label><div><button type="submit" class="button primary">Save study plan</button></div></form></section><section class="card"><h2>Back up your progress</h2><p class="muted small">Scores, answers, guess marks, question times, notes, and the active session are stored in this browser. They do not sync automatically between devices. Export a backup before clearing browser data or moving computers.</p><div class="button-row"><button class="button primary" data-action="export">' + icon('download') + 'Export backup</button><label class="button inline-file">Import backup<input type="file" id="import-backup" accept="application/json,.json" aria-label="Import progress backup"></label></div><p id="import-status" class="status-line" role="status"></p><div class="divider"></div><h3>Start a fresh study history</h3><p class="muted small">This clears the progress saved in this browser. Download a backup first if you want to keep it.</p><button class="button danger small" data-action="reset-progress">Reset local progress</button></section></div><section class="card section-gap"><div class="card-header"><div><h2>Source papers & offline practice</h2><p class="muted small">The app displays genuine source-PDF questions, including their original diagrams.</p></div><span class="pill blue" id="cache-count">Checking saved papers…</span></div><p class="muted small">An internet connection is needed the first time a paper is opened. The viewer then saves that paper in this browser for offline use. You can preload all ' + papers.length + ' AMC 8 and AMC 10 source papers now, or import the matching printable PDFs downloaded from the source archive.</p><div class="cache-list" id="cache-years">' + papers.map(p => '<span class="cache-year" data-cache-paper="' + h(p.paperId) + '">' + h(p.label) + '</span>').join('') + '</div><div class="button-row"><button class="button primary" data-action="cache-all"' + (cacheBusy ? ' disabled' : '') + '>' + icon('download') + 'Save all papers offline</button><label class="button inline-file">Import source PDFs<input type="file" id="import-pdfs" multiple accept="application/pdf,.pdf" aria-label="Import matching source PDFs"></label><button class="button ghost" data-action="clear-cache">Clear downloaded papers</button></div><p id="cache-status" class="status-line" role="status">' + (cacheBusy ? 'Saving papers…' : '') + '</p><div class="hint section-gap">The source archive is <a href="https://live.poshenloh.com/past-contests/amc8" target="_blank" rel="noopener noreferrer">LIVE by Po-Shen Loh</a>. This personal study tool is independent of MAA and LIVE. Your backup contains progress; downloaded papers remain in this browser’s separate offline cache.</div></section>';
-    shell(content, 'settings');
+    const content = heading('Make this space yours', 'Set the plan, keep a backup, and prepare the source papers for offline practice.') + '<div class="grid-2"><section class="card"><h2>Your study plan</h2><form id="settings-form" class="form-grid section-gap"><label class="field">Learner’s name<input name="name" value="' + h(state.profile.name) + '" maxlength="80" required></label><div class="field-row"><label class="field">Contest date<input name="contestDate" type="date" value="' + h(state.profile.contestDate) + '" required><span class="help">Official 2027 window: January 21–27. Choose Albert’s actual date.</span></label><label class="field">Daily question count<select name="dailyCount">' + [5, 8, 10, 12, 15, 20, 25].map(n => '<option value="' + n + '"' + (state.profile.dailyCount === n ? ' selected' : '') + '>' + n + ' questions</option>').join('') + '</select><span class="help">A started daily set stays unchanged.</span></label></div><label class="checkbox"><input type="checkbox" name="reserveRecent"' + (state.profile.reserveRecent ? ' checked' : '') + '><span>Remind me to save the 2025 and 2026 full AMC 8 papers for the final week.</span></label><div><button type="submit" class="button primary">Save study plan</button></div></form></section><section class="card"><h2>Back up your progress</h2><p class="muted small">Scores, answers, guess marks, question times, notes, and the active session are stored in this browser. Connect private GitHub sync below to share progress across devices. Export a backup before clearing browser data.</p><div class="button-row"><button class="button primary" data-action="export">' + icon('download') + 'Export backup</button><label class="button inline-file">Import backup<input type="file" id="import-backup" accept="application/json,.json" aria-label="Import progress backup"></label></div><p id="import-status" class="status-line" role="status"></p><div class="divider"></div><h3>Start a fresh study history</h3><p class="muted small">This clears the progress saved in this browser. Download a backup first if you want to keep it.</p><button class="button danger small" data-action="reset-progress">Reset local progress</button></section></div><section class="card section-gap"><div class="card-header"><div><h2>Source papers & offline practice</h2><p class="muted small">The app displays genuine source-PDF questions, including their original diagrams.</p></div><span class="pill blue" id="cache-count">Checking saved papers…</span></div><p class="muted small">An internet connection is needed the first time a paper is opened. The viewer then saves that paper in this browser for offline use. You can preload all ' + papers.length + ' AMC 8 and AMC 10 source papers now, or import the matching printable PDFs downloaded from the source archive.</p><div class="cache-list" id="cache-years">' + papers.map(p => '<span class="cache-year" data-cache-paper="' + h(p.paperId) + '">' + h(p.label) + '</span>').join('') + '</div><div class="button-row"><button class="button primary" data-action="cache-all"' + (cacheBusy ? ' disabled' : '') + '>' + icon('download') + 'Save all papers offline</button><label class="button inline-file">Import source PDFs<input type="file" id="import-pdfs" multiple accept="application/pdf,.pdf" aria-label="Import matching source PDFs"></label><button class="button ghost" data-action="clear-cache">Clear downloaded papers</button></div><p id="cache-status" class="status-line" role="status">' + (cacheBusy ? 'Saving papers…' : '') + '</p><div class="hint section-gap">The source archive is <a href="https://live.poshenloh.com/past-contests/amc8" target="_blank" rel="noopener noreferrer">LIVE by Po-Shen Loh</a>. This personal study tool is independent of MAA and LIVE. Your backup contains progress; downloaded papers remain in this browser’s separate offline cache.</div></section>';
+    shell(content + syncSettingsCard(), 'settings');
+    const syncForm = document.getElementById('github-sync-form');
+    if (syncForm) syncForm.addEventListener('submit', connectSync);
     document.getElementById('settings-form').addEventListener('submit', event => {
       event.preventDefault();
+      if (studyBlocked()) return toast('Resolve the progress notice before making changes.');
       const form = new FormData(event.target);
       const profile = { name: String(form.get('name') || '').trim(), contestDate: String(form.get('contestDate')), dailyCount: Number(form.get('dailyCount')), reserveRecent: form.get('reserveRecent') === 'on' };
       const next = { ...state, profile };
@@ -323,6 +593,9 @@
       toast('Your study plan has been saved.');
     });
     document.getElementById('import-backup').addEventListener('change', importBackup);
+    if (studyBlocked()) {
+      document.querySelectorAll('#settings-form input, #settings-form select, #settings-form button, #import-backup').forEach(el => { el.disabled = true; });
+    }
     document.getElementById('import-pdfs').addEventListener('change', importPdfs);
     refreshCacheStatus();
   }
@@ -354,7 +627,7 @@
   }
   function canTrackQuestion() {
     const s = state.activeSession;
-    return !!(s && readyQuestion && readyQuestion.sessionId === s.id && readyQuestion.id === s.questionIds[s.currentIndex || 0] && readyQuestion.element.isConnected && route().name === 'session' && !document.hidden && pageIsActive && !submissionConfirmationOpen && !document.querySelector('dialog[open]'));
+    return !!(!studyBlocked() && !syncForegroundPending && s && readyQuestion && readyQuestion.sessionId === s.id && readyQuestion.id === s.questionIds[s.currentIndex || 0] && readyQuestion.element.isConnected && route().name === 'session' && !document.hidden && pageIsActive && !submissionConfirmationOpen && !document.querySelector('dialog[open]'));
   }
   function updateQuestionTimer(status) {
     const s = state.activeSession;
@@ -448,7 +721,7 @@
     }).join('') + (!results.length ? '<div class="card">' + empty('No questions in this view', 'Choose another filter to review this session.') + '</div>' : '') + '</section>';
     shell(content, 'review');
     results.forEach(result => { if (ui.expandedReview.has(result.id)) showQuestion(byId.get(result.id), document.getElementById('review-question-' + result.id)); });
-    document.querySelectorAll('[data-note-id]').forEach(el => el.addEventListener('input', () => { state.notes[el.dataset.noteId] = el.value; saveState(); }));
+    document.querySelectorAll('[data-note-id]').forEach(el => el.addEventListener('input', () => { if (studyBlocked()) return; state.notes[el.dataset.noteId] = el.value; saveState(); }));
   }
   function render() {
     pauseQuestionTime();
@@ -474,6 +747,7 @@
     });
   }
   async function startSession(kind, ids, label, options) {
+    if (studyBlocked()) return go('settings');
     if (state.activeSession) { toast('Continue or submit your active session first.'); return go('session'); }
     if (preparing) return toast('Your test papers are being prepared. Please wait a moment.');
     if (!ids.length || ids.some(id => !byId.has(id)) || new Set(ids).size !== ids.length) return toast('The selected questions could not be prepared. Please refresh the app.');
@@ -503,6 +777,7 @@
         preparing = false;
         document.querySelectorAll('[data-action^="start-"], [data-action="practice-question"]').forEach(button => { button.disabled = false; });
       }
+      if (studyBlocked()) return go('settings');
       if (state.activeSession) return go('session');
     }
     const now = Date.now();
@@ -512,7 +787,7 @@
   }
   async function submitSession(automatic) {
     const s = state.activeSession;
-    if (!s || submitting) return;
+    if (!s || submitting || studyBlocked()) return;
     submitting = true;
     try {
       const unanswered = s.questionIds.filter(id => !letters.includes(s.answers[id])).length;
@@ -521,7 +796,7 @@
         pauseQuestionTime();
         const okay = await confirmAction(s.timed ? 'Submit your test?' : 'Finish your practice?', unanswered ? 'You have ' + unanswered + ' unanswered ' + (unanswered === 1 ? 'question' : 'questions') + '. Unanswered questions earn zero points. You can still return and review before submitting.' : 'All questions have an answer. Once submitted, you will see your score and the correct answers.', s.timed ? 'Submit test' : 'Finish practice');
         submissionConfirmationOpen = false;
-        if (!okay || !state.activeSession || state.activeSession.id !== s.id) return;
+        if (!okay || studyBlocked() || !state.activeSession || state.activeSession.id !== s.id) return;
       }
       pauseQuestionTime();
       const now = Date.now();
@@ -534,12 +809,13 @@
       ui.expandedReview.clear();
       go('review/' + encodeURIComponent(completed.id));
       if (automatic) toast('Time is up. Your saved answers were submitted.');
+      syncNow('completed');
     } catch (error) {
       toast('Your session could not be submitted: ' + error.message);
     } finally { submitting = false; submissionConfirmationOpen = false; if (state.activeSession) syncQuestionTime(); }
   }
   function chooseAnswer(letter) {
-    if (!state.activeSession || route().name !== 'session' || !letters.includes(letter)) return;
+    if (studyBlocked() || !state.activeSession || route().name !== 'session' || !letters.includes(letter)) return;
     if (state.activeSession.timed && Date.now() >= state.activeSession.deadline) return submitSession(true);
     trackQuestionTime();
     const s = state.activeSession, id = s.questionIds[s.currentIndex];
@@ -550,7 +826,7 @@
     updateAnswerUI();
   }
   function jumpQuestion(index) {
-    if (!state.activeSession) return;
+    if (studyBlocked() || !state.activeSession) return;
     pauseQuestionTime();
     state.activeSession.currentIndex = Math.max(0, Math.min(index, state.activeSession.questionIds.length - 1));
     saveState();
@@ -569,16 +845,21 @@
     toast('Your progress backup is ready.');
   }
   async function importBackup(event) {
+    if (studyBlocked() || syncInFlight) { event.target.value = ''; return toast('Finish syncing or resolve the progress notice before importing.'); }
     const file = event.target.files[0];
     if (!file) return;
     const status = document.getElementById('import-status');
     try {
       if (file.size > 10 * 1024 * 1024) throw new Error('This backup is too large. Please choose an AMC 8 progress JSON file.');
       const parsed = JSON.parse(await file.text());
+      if (studyBlocked() || syncInFlight) throw new Error('Progress changed while reading the backup. Finish synchronization and try importing again.');
       const valid = E.validateImport(parsed, bank);
       if (!valid.ok) throw new Error(valid.errors.join(' '));
-      const okay = await confirmAction('Restore this progress backup?', 'This replaces the study history and active session saved in this browser. Export the current progress first if you want to keep it.', 'Restore backup');
+      const okay = await confirmAction('Restore this progress backup?', 'This replaces the study history and active session saved in this browser and disconnects automatic sync. Export the current progress first if you want to keep it. Reconnect afterward to choose the copy you want on GitHub.', 'Restore backup');
       if (!okay) return;
+      if (studyBlocked() || syncInFlight) throw new Error('Progress changed while the confirmation was open. Finish synchronization and try importing again.');
+      stopForReplacement();
+      clearSyncConnection();
       state = valid.state;
       saveState();
       renderSettings();
@@ -634,8 +915,36 @@
     const button = event.target.closest('[data-action]');
     if (!button || button.disabled) return;
     const action = button.dataset.action;
+    if (studyBlocked() && !['export', 'sync-open', 'sync-disconnect', 'sync-use-remote', 'sync-use-local', 'sync-export-local', 'sync-export-remote', 'reload-studio'].includes(action)) return toast('Resolve the progress notice in Settings before continuing.');
     try {
-      if (action === 'start-placement') {
+      if (action === 'reload-studio') location.reload();
+      else if (action === 'sync-open') go('settings');
+      else if (action === 'sync-now') {
+        const okay = await syncNow('manual');
+        if (okay) toast(syncDirty() ? 'Recent progress is saved on GitHub. Newer work will sync next.' : 'Your progress is saved on GitHub.');
+      } else if (action === 'sync-switch') {
+        pauseQuestionTime();
+        saveState();
+        history.replaceState(null, '', '#home');
+        renderHome();
+        const okay = await syncNow('switch');
+        if (okay && !syncDirty()) toast('Saved on GitHub. You can continue on the other connected device.');
+        else if (!syncConflict) toast(syncMessage || 'Wait for synchronization before switching devices.');
+      } else if (action === 'sync-disconnect') { clearSyncConnection(); renderSettings(); toast('This browser is disconnected. The GitHub copy is kept.'); }
+      else if (action === 'sync-use-remote') await resolveSyncConflict(false);
+      else if (action === 'sync-use-local') await resolveSyncConflict(true);
+      else if (action === 'sync-export-local' || action === 'sync-export-remote') {
+        const copies = syncConflict ? { thisDevice: syncConflict.local, github: syncConflict.remote.state } : JSON.parse(localStorage.getItem(SYNC_RECOVERY_KEY) || 'null');
+        const fromGitHub = action === 'sync-export-remote';
+        const copy = copies && (fromGitHub ? copies.github : copies.thisDevice);
+        if (!copy) return toast('There is no recovery copy from that location on this browser.');
+        downloadJson(validState(copy), 'albert-amc8-progress-recovery-' + (fromGitHub ? 'github-' : 'device-') + localDay() + '.json');
+        if (syncConflict) {
+          if (fromGitHub) syncConflict.remoteExported = true; else syncConflict.localExported = true;
+          syncConflict.recoverySaved = syncConflict.recoverySaved || !!(syncConflict.localExported && (!syncConflict.remote.state || syncConflict.remoteExported));
+          renderSettings();
+        }
+      } else if (action === 'start-placement') {
         if (state.activeSession) return go('session');
         const okay = await confirmAction('Ready to begin?', 'The source papers will load first, then your 40-minute timer starts. It keeps running even if you leave or reload the page. Keep scratch paper and a pencil nearby.', 'Start 40-minute test');
         if (okay) startSession('placement', E.buildPlacement(bank, { year: 2024 }), '2024 AMC 8 · Placement full paper', { year: 2024 });
@@ -710,20 +1019,33 @@
         const okay = await confirmAction('Clear downloaded papers?', 'This removes source PDFs saved in this browser. Your scores and answers will stay. You will need an internet connection to load a paper again.', 'Clear papers');
         if (okay) { await window.AMC8Viewer.clearCache(); refreshCacheStatus(); toast('Downloaded papers have been cleared. Your progress is unchanged.'); }
       } else if (action === 'reset-progress') {
-        const okay = await confirmAction('Reset all local progress?', 'This clears scores, answers, notes, daily plans, and any active session in this browser. This cannot be undone without an exported backup.', 'Reset progress', true);
-        if (okay) { pauseQuestionTime(); readyQuestion = null; questionRenderToken++; const profile = state.profile; state = E.defaultState(); state.profile = profile; saveState(); renderSettings(); toast('Local progress has been reset.'); }
+        const okay = await confirmAction('Reset all local progress?', 'This disconnects sync and clears scores, answers, notes, daily plans, and any active session in this browser. Your GitHub copy is kept. Local progress cannot be restored without a backup or reconnecting to GitHub.', 'Reset progress', true);
+        if (okay) { clearSyncConnection(); pauseQuestionTime(); readyQuestion = null; questionRenderToken++; const profile = state.profile; state = E.defaultState(); state.profile = profile; saveState(); renderSettings(); toast('Local progress has been reset.'); }
       }
     } catch (error) { toast(error.message || 'That action could not be completed. Please try again.'); }
   });
   document.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+    if (studyBlocked() || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
     if (route().name === 'session' && letters.includes(event.key.toUpperCase())) { event.preventDefault(); chooseAnswer(event.key.toUpperCase()); }
   });
-  window.addEventListener('hashchange', () => { pauseQuestionTime(); saveState(); render(); window.scrollTo({ top: 0 }); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseQuestionTime(); else syncQuestionTime(); if (state.activeSession) saveState(); });
+  window.addEventListener('hashchange', () => { if (startupPending) return; pauseQuestionTime(); saveState(); if (studyBlocked()) renderSettings(); else render(); window.scrollTo({ top: 0 }); });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || studyBlocked()) pauseQuestionTime();
+    else if (syncMeta && syncToken && !syncDirty()) {
+      syncForegroundPending = true;
+      pauseQuestionTime();
+      try { await syncNow('foreground'); }
+      finally { syncForegroundPending = false; if (!document.hidden && !studyBlocked()) syncQuestionTime(); }
+    } else { syncQuestionTime(); syncNow('foreground'); }
+    if (state.activeSession) saveState();
+  });
   window.addEventListener('pagehide', () => { pageIsActive = false; pauseQuestionTime(); if (state.activeSession) saveState(); });
-  window.addEventListener('pageshow', () => { pageIsActive = true; syncQuestionTime(); });
+  window.addEventListener('pageshow', () => { pageIsActive = true; if (!studyBlocked()) syncQuestionTime(); });
+  window.addEventListener('online', () => syncNow('online'));
+  window.addEventListener('storage', event => { if ((event.key === STORAGE_KEY && event.newValue !== savedStateText) || event.key === SYNC_KEY) blockOtherTab(); });
+  setInterval(() => { if (!document.hidden && !studyBlocked()) syncNow('interval'); }, 60000);
   setInterval(() => {
+    if (studyBlocked()) return;
     trackQuestionTime();
     const s = state.activeSession;
     if (!s) return;
@@ -739,9 +1061,22 @@
       } else if (!submitting) submitSession(true);
     }
   }, 1000);
-  if (state.activeSession) {
-    if (state.activeSession.timed && !state.activeSession.deadline) state.activeSession.deadline = Date.parse(state.activeSession.startedAt) + 40 * 60 * 1000;
-    if (state.activeSession.timed && Date.now() >= state.activeSession.deadline) submitSession(true);
-    else { history.replaceState(null, '', '#session'); renderSession(); }
-  } else render();
+  function resumeStudyUI() {
+    if (studyBlocked()) { history.replaceState(null, '', '#settings'); renderSettings(); return; }
+    if (state.activeSession) {
+      if (state.activeSession.timed && !state.activeSession.deadline) state.activeSession.deadline = Date.parse(state.activeSession.startedAt) + 40 * 60 * 1000;
+      if (state.activeSession.timed && Date.now() >= state.activeSession.deadline) submitSession(true);
+      else { history.replaceState(null, '', '#session'); renderSession(); }
+    } else render();
+  }
+  async function boot() {
+    if (syncMeta && syncToken && !qaTag && !storageError) {
+      startupPending = true;
+      root.innerHTML = '<main class="boot-screen"><div class="brand-mark">A8</div><h1>Checking your saved progress…</h1><p>Loading the private GitHub copy before continuing.</p></main>';
+      await syncNow('startup');
+      startupPending = false;
+    }
+    resumeStudyUI();
+  }
+  boot();
 })();
