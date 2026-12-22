@@ -1,0 +1,417 @@
+'use strict';
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const {runtimeFile} = require('./paths.cjs');
+const Engine = require(runtimeFile('engine.js'));
+
+// Deliberately content-free metadata fixtures. No generated mathematics is used
+// by the app or its tests; the production bank is supplied separately.
+const years = [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2022, 2023, 2024, 2025, 2026];
+const amc8 = years.flatMap((year, y) => Array.from({length: 25}, (_, i) => ({
+  id: `amc8-${year}-${String(i + 1).padStart(2, '0')}`,
+  year, number: i + 1, answer: 'ABCDE'[(i + y) % 5],
+  topic: Engine.TOPICS[(i + y) % 5], band: Math.ceil((i + 1) / 5)
+})));
+const amc10 = [2022, 2023, 2024, 2025].flatMap((year, y) => ['A', 'B'].flatMap((letter, l) => Array.from({length: 11}, (_, i) => ({
+  id: `amc10-${year}${letter}-${String(i + 8).padStart(2, '0')}`,
+  contest: 'AMC10', exam: `${year}${letter}`, paperId: `amc10-${year}${letter}`,
+  year, number: i + 8, answer: 'ABCDE'[(i + y + l) % 5],
+  topic: Engine.TOPICS[(i + y + l) % 5], band: i < 2 ? 3 : (i < 8 ? 4 : 5),
+  practiceTier: i < 2 ? 'bridge' : (i < 8 ? 'core' : 'stretch')
+}))));
+const bank = amc8.concat(amc10);
+const lookup = new Map(bank.map(q => [q.id, q]));
+const wrong = q => q.answer === 'A' ? 'B' : 'A';
+function session(id, items, answers, date = '2026-12-21', kind = 'practice') {
+  return {id, kind, label: id, questionIds: items.map(q => q.id), answers,
+    flags: [], startedAt: `${date}T15:00:00.000Z`, submittedAt: `${date}T15:20:00.000Z`,
+    durationSeconds: 1200, questionSeconds: {}, timed: true};
+}
+function addSession(state, id, items, predicate, date, kind) {
+  const answers = Object.fromEntries(items.map(q => [q.id, predicate(q) ? q.answer : wrong(q)]));
+  return Engine.recordSession(state, session(id, items, answers, date, kind));
+}
+
+test('placement uses one complete AMC 8 paper in original order, including with a mixed bank', () => {
+  const result = Engine.buildPlacement(bank);
+  assert.equal(result.length, 25);
+  assert.equal(new Set(result).size, 25);
+  assert.ok(result.every(id => lookup.has(id) && lookup.get(id).year === 2024 && Engine.isAmc8(lookup.get(id))));
+  assert.deepEqual(result.map(id => lookup.get(id).number), Array.from({length: 25}, (_, i) => i + 1));
+  assert.deepEqual(result, Engine.buildFullPaper(bank, 2024));
+  assert.deepEqual(result, Engine.buildPlacement(bank.slice().reverse()));
+  assert.deepEqual(result, Engine.buildPlacement(bank, 'legacy-seed'));
+  assert.deepEqual(Engine.buildPlacement(bank, {year: 2023}), Engine.buildFullPaper(bank, 2023));
+});
+
+test('complete papers retain their actual topic distribution and reject missing or duplicate positions', () => {
+  const sparse = bank.map(q => ({...q, topic: q.number < 24 ? 'Arithmetic' : 'Geometry'}));
+  const result = Engine.buildPlacement(sparse);
+  assert.equal(result.length, 25);
+  assert.equal(result.filter(id => sparse.find(q => q.id === id).topic === 'Arithmetic').length, 23);
+  assert.throws(() => Engine.buildPlacement(bank.filter(q => q.number !== 20)), /every original position/);
+  assert.throws(() => Engine.buildFullPaper(bank.filter(q => q.id !== 'amc8-2024-20'), 2024), /every original position/);
+  assert.throws(() => Engine.buildFullPaper(amc10, 2024), /complete AMC 8 paper/);
+});
+
+test('unanswered answers score zero and all topic totals reconcile', () => {
+  const questions = bank.slice(0, 5);
+  const record = session('score', questions, {[questions[0].id]: questions[0].answer, [questions[1].id]: wrong(questions[1])});
+  const score = Engine.scoreSession(bank, record);
+  assert.equal(score.correct, 1);
+  assert.equal(score.total, 5);
+  assert.equal(score.answered, 2);
+  assert.equal(score.unanswered, 3);
+  assert.equal(score.incorrect, 1);
+  assert.equal(score.accuracy, 0.2);
+  assert.equal(score.percent, 20);
+  assert.equal(score.topicBreakdown.reduce((sum, row) => sum + row.total, 0), 5);
+});
+
+test('retries do not inflate first-attempt accuracy, and recordSession is idempotent', () => {
+  const items = bank.slice(0, 5);
+  const initial = Engine.defaultState();
+  let state = addSession(initial, 'miss', items, () => false, '2026-12-21');
+  assert.equal(initial.sessions.length, 0, 'does not mutate caller state');
+  state = addSession(state, 'recall', items, () => true, '2026-12-22');
+  state = Engine.recordSession(state, state.sessions[1]);
+  const summary = Engine.summarize(bank, state, '2026-12-22');
+  assert.equal(state.sessions.length, 2);
+  assert.equal(summary.attempts, 10);
+  assert.equal(summary.uniqueAttempted, 5);
+  assert.equal(summary.uniqueCorrect, 5);
+  assert.equal(summary.firstAttemptAccuracy, 0);
+  assert.equal(summary.currentAccuracy, 1);
+  assert.equal(summary.streak, 2);
+  assert.equal(summary.studyDays, 2);
+});
+
+test('daily plan is deterministic, freezes after starting, and changes on a new day', () => {
+  const state = Engine.defaultState();
+  const plan = Engine.buildDailyPlan(bank, state, '2026-12-22');
+  assert.equal(plan.count, 10);
+  assert.equal(new Set(plan.questionIds).size, plan.count);
+  assert.deepEqual(plan, Engine.buildDailyPlan(bank, state, '2026-12-22'));
+  assert.notDeepEqual(plan.questionIds, Engine.buildDailyPlan(bank, state, '2026-12-23').questionIds);
+  state.dailyPlans[plan.date] = plan;
+  const modified = addSession(state, 'update', bank.slice(0, 25), () => true, '2026-12-22');
+  assert.deepEqual(plan, Engine.buildDailyPlan(bank, modified, plan.date));
+});
+
+test('weak topics receive more new practice than equally observed strong topics', () => {
+  const exposed = bank.filter(q => q.year === 2011 || q.year === 2012);
+  let state = addSession(Engine.defaultState(), 'diagnostic', exposed, q => q.topic !== 'Geometry', '2026-12-20', 'placement');
+  const plan = Engine.buildDailyPlan(bank, state, '2026-12-22');
+  const newQuestions = plan.questionIds.map(id => lookup.get(id)).filter(q => !exposed.some(e => e.id === q.id));
+  const geometry = newQuestions.filter(q => q.topic === 'Geometry').length;
+  const algebra = newQuestions.filter(q => q.topic === 'Algebra').length;
+  assert.ok(geometry > algebra, `Geometry ${geometry}, Algebra ${algebra}`);
+  assert.ok(plan.questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+  const summary = Engine.summarize(bank, state, '2026-12-22');
+  assert.ok(summary.topicStats.find(row => row.topic === 'Geometry').needsWork);
+});
+
+test('all AMC 8 papers stay out of daily practice, including in the final week and after opt-out', () => {
+  let state = Engine.defaultState();
+  state = addSession(state, 'exhaust-old', amc8.filter(q => q.year < 2025), () => true, '2026-12-01');
+  for (const date of ['2026-12-22', '2027-01-13', '2027-01-14', '2027-01-21']) {
+    const plan = Engine.buildDailyPlan(bank, state, date);
+    assert.equal(plan.count, 10);
+    assert.ok(plan.questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+  }
+  state.profile.reserveRecent = false;
+  assert.ok(Engine.buildDailyPlan(bank, state, '2026-12-22').questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+  assert.equal(Engine.buildDailyPlan(amc8, state, '2026-12-22').count, 0, 'missing AMC 10 data never falls back to AMC 8');
+});
+
+test('misses become due tomorrow; correct recall moves review 3 then 7 days out', () => {
+  const q = amc10.find(q => q.topic === 'Geometry' && q.practiceTier === 'core');
+  let state = addSession(Engine.defaultState(), 'miss', [q], () => false, '2026-12-21');
+  const today = Engine.buildDailyPlan(bank, state, '2026-12-21');
+  assert.ok(!today.questionIds.includes(q.id), 'no same-day repeat');
+  const tomorrow = Engine.buildDailyPlan(bank, state, '2026-12-22');
+  assert.ok(tomorrow.questionIds.includes(q.id));
+  assert.match(tomorrow.reasons[q.id], /missed/);
+  state = addSession(state, 'first-recall', [q], () => true, '2026-12-22');
+  assert.ok(!Engine.buildDailyPlan(bank, state, '2026-12-24').questionIds.includes(q.id));
+  assert.ok(Engine.buildDailyPlan(bank, state, '2026-12-25').questionIds.includes(q.id));
+  state = addSession(state, 'second-recall', [q], () => true, '2026-12-25');
+  assert.ok(!Engine.buildDailyPlan(bank, state, '2026-12-31').questionIds.includes(q.id));
+  assert.ok(Engine.buildDailyPlan(bank, state, '2027-01-01').questionIds.includes(q.id));
+});
+
+test('same-day exposures are excluded and no duplicate questions appear if the pool is exhausted', () => {
+  let state = addSession(Engine.defaultState(), 'full-day', amc10, () => true, '2026-12-22');
+  const plan = Engine.buildDailyPlan(bank, state, '2026-12-22');
+  assert.equal(plan.count, 0);
+  assert.deepEqual(plan.questionIds, []);
+  assert.match(plan.summary, /already been practised/);
+});
+
+test('validated backups round-trip active timers, progress, plans, notes, and envelopes', () => {
+  let state = addSession(Engine.defaultState(), 'completed', bank.slice(0, 3), () => true, '2026-12-21');
+  const active = session('active', bank.slice(5, 8), {}, '2026-12-22', 'placement');
+  delete active.submittedAt;
+  Object.assign(active, {deadline: Date.parse('2026-12-22T15:40:00.000Z'), currentIndex: 2, lastTickAt: Date.parse('2026-12-22T15:01:00.000Z')});
+  state.activeSession = active;
+  const plan = Engine.buildDailyPlan(bank, state, '2026-12-22');
+  state.dailyPlans[plan.date] = plan;
+  state.notes[bank[0].id] = 'Check the units.';
+  const result = Engine.validateImport(JSON.parse(JSON.stringify(state)), bank);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.deepEqual(result.state, state);
+  assert.equal(Engine.validateImport({state}, bank).ok, true);
+  const submitted = {...active, submittedAt: '2026-12-22T15:30:00.000Z'};
+  assert.equal(Engine.recordSession(state, submitted).activeSession, null);
+});
+
+test('malformed backups fail closed without altering the current state', () => {
+  const original = Engine.defaultState();
+  const mutations = [
+    s => s.schemaVersion = 99,
+    s => s.profile.contestDate = '2027-02-30',
+    s => s.profile.dailyCount = -1,
+    s => s.sessions = [session('bad', [{id: 'invented-question'}], {})],
+    s => s.sessions = [session('bad', [bank[0]], {[bank[0].id]: 'Z'})],
+    s => s.dailyPlans = {'2026-12-21': {questionIds: [bank[0].id, bank[0].id]}},
+    s => s.notes = {'unknown-question': 'anything'},
+    s => s.sessions = [session('same', [bank[0]], {}), session('same', [bank[1]], {})]
+  ];
+  for (const mutate of mutations) {
+    const object = JSON.parse(JSON.stringify(original)); mutate(object);
+    const result = Engine.validateImport(object, bank);
+    assert.equal(result.ok, false);
+    assert.equal(result.state, null);
+    assert.ok(result.errors.length);
+  }
+  const polluted = JSON.parse('{"schemaVersion":1,"__proto__":{"polluted":true}}');
+  assert.equal(Engine.validateImport(polluted, bank).ok, false);
+  assert.equal({}.polluted, undefined);
+  assert.deepEqual(original, Engine.defaultState());
+});
+
+test('invalid date and active-session state are rejected', () => {
+  assert.throws(() => Engine.buildDailyPlan(bank, Engine.defaultState(), '2026-13-01'), /valid local practice date/);
+  const state = Engine.defaultState();
+  const active = session('active', bank.slice(0, 2), {});
+  delete active.submittedAt; active.currentIndex = 9;
+  state.activeSession = active;
+  assert.equal(Engine.validateImport(state, bank).ok, false);
+});
+
+test('duplicate source IDs fail loudly instead of silently swapping answer keys', () => {
+  assert.equal(Engine.validateBank(bank).ok, true);
+  const corrupted = bank.concat({...bank[0], answer: wrong(bank[0])});
+  assert.equal(Engine.validateBank(corrupted).ok, false);
+  assert.throws(() => Engine.buildPlacement(corrupted), /duplicate question ID/);
+  assert.throws(() => Engine.scoreSession(corrupted, session('test', [bank[0]], {})), /duplicate question ID/);
+});
+
+
+test('new daily plans replace old AMC 8 plans while an active or completed legacy set remains frozen', () => {
+  const legacyIds = amc8.slice(0, 10).map(q => q.id);
+  const legacy = {date: '2026-12-22', questionIds: legacyIds, reasons: {}, count: 10, targetBand: 2, summary: 'Legacy set'};
+  const state = Engine.defaultState();
+  state.dailyPlans[legacy.date] = legacy;
+  const replaced = Engine.buildDailyPlan(bank, state, legacy.date);
+  assert.ok(replaced.questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+  assert.deepEqual(state.dailyPlans[legacy.date], legacy, 'selector does not mutate stored state');
+  const active = session('legacy-active', amc8.slice(0, 10), {}, legacy.date, 'daily');
+  delete active.submittedAt; active.date = legacy.date;
+  state.activeSession = active;
+  assert.deepEqual(Engine.buildDailyPlan(bank, state, legacy.date), legacy);
+  const valid = Engine.validateImport(state, bank);
+  assert.equal(valid.ok, true);
+  assert.deepEqual(valid.state.activeSession.questionIds, legacyIds);
+  const completed = {...active, submittedAt: '2026-12-22T15:20:00.000Z'};
+  const doneState = Engine.recordSession(state, completed);
+  assert.deepEqual(Engine.buildDailyPlan(bank, doneState, legacy.date), legacy);
+  assert.ok(Engine.buildDailyPlan(bank, doneState, '2026-12-23').questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+});
+
+test('stretch is limited to one daily question and needs successful recent AMC 10 core evidence', () => {
+  let state = Engine.defaultState();
+  const tier = id => Engine.practiceTierOf(lookup.get(id));
+  assert.equal(Engine.buildDailyPlan(bank, state, '2026-12-22').questionIds.filter(id => tier(id) === 'stretch').length, 0);
+  state = addSession(state, 'amc8-success', amc8.filter(q => q.topic === 'Geometry'), () => true, '2026-12-20');
+  assert.equal(Engine.buildDailyPlan(bank, state, '2026-12-22').questionIds.filter(id => tier(id) === 'stretch').length, 0, 'AMC 8 position bands do not unlock AMC 10 stretch');
+  const core = amc10.filter(q => q.practiceTier === 'core' && q.topic === 'Geometry').slice(0, 4);
+  state = addSession(state, 'core-success', core, () => true, '2026-12-21');
+  const plan = Engine.buildDailyPlan(bank, state, '2026-12-22');
+  const stretches = plan.questionIds.filter(id => tier(id) === 'stretch');
+  assert.equal(stretches.length, 1);
+  assert.equal(lookup.get(stretches[0]).topic, 'Geometry');
+  state.profile.dailyCount = 5;
+  assert.equal(Engine.buildDailyPlan(bank, state, '2026-12-22').questionIds.filter(id => tier(id) === 'stretch').length, 0);
+  const regular = amc10.filter(q => q.practiceTier !== 'stretch');
+  state = addSession(Engine.defaultState(), 'all-regular-today', regular, () => true, '2026-12-22');
+  assert.ok(Engine.buildDailyPlan(bank, state, '2026-12-22').count <= 1, 'pool exhaustion cannot fill the day with stretch');
+});
+
+test('manual core and stretch practice stays in the requested tier and honors topic filters', () => {
+  for (const tier of ['bridge', 'core', 'stretch']) {
+    const options = {tier, count: 5, topic: 'Geometry', date: '2026-12-22'};
+    const result = Engine.buildPracticeSet(bank, Engine.defaultState(), options);
+    assert.ok(result.count > 0 && result.count <= 5);
+    assert.equal(new Set(result.questionIds).size, result.count);
+    assert.ok(result.questionIds.every(id => Engine.isAmc10(lookup.get(id)) && tier === Engine.practiceTierOf(lookup.get(id)) && lookup.get(id).topic === 'Geometry'));
+    assert.deepEqual(result, Engine.buildPracticeSet(bank.slice().reverse(), Engine.defaultState(), options));
+  }
+  assert.throws(() => Engine.buildPracticeSet(bank, Engine.defaultState(), {tier: 'invented'}), /Choose/);
+  assert.throws(() => Engine.buildPracticeSet(bank, Engine.defaultState(), {topic: 'Trigonometry'}), /valid practice topic/);
+});
+
+test('separate contest summaries ignore unrelated sessions and mixed scoring preserves source identity', () => {
+  let state = addSession(Engine.defaultState(), 'amc8-paper', amc8.slice(0, 25), () => true, '2026-12-20', 'year');
+  state = addSession(state, 'amc10-practice', amc10.slice(0, 4), () => false, '2026-12-21');
+  const eight = Engine.summarize(amc8, state, '2026-12-22');
+  const ten = Engine.summarize(amc10, state, '2026-12-22');
+  assert.equal(eight.attempts, 25); assert.equal(eight.sessionCount, 1); assert.equal(eight.firstAttemptAccuracy, 1);
+  assert.equal(ten.attempts, 4); assert.equal(ten.sessionCount, 1); assert.equal(ten.firstAttemptAccuracy, 0);
+  assert.equal(ten.recentSessions[0].id, 'amc10-practice');
+  const score = Engine.scoreSession(bank, {questionIds: [amc8[0].id, amc10[0].id], answers: {[amc8[0].id]: amc8[0].answer}});
+  assert.equal(score.contestBreakdown.find(x => x.contest === 'AMC8').correct, 1);
+  assert.equal(score.contestBreakdown.find(x => x.contest === 'AMC10').correct, 0);
+  assert.equal(Engine.questionLabel(amc10[0]), '2022 AMC 10A #8');
+});
+
+test('stretch session records and mixed-bank progress retain compatible version-one backups', () => {
+  let state = addSession(Engine.defaultState(), 'old-amc8-placement', amc8.slice(0, 25), () => true, '2026-12-20', 'placement');
+  const items = amc10.filter(q => q.practiceTier === 'stretch').slice(0, 3);
+  state = addSession(state, 'stretch', items, () => true, '2026-12-21', 'stretch');
+  const result = Engine.validateImport(state, bank);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.state, state);
+  assert.equal(result.state.schemaVersion, 1);
+});
+
+
+test('a complete AMC 8 paper taken through the full-test page fulfills placement without a repeat', () => {
+  const paper = Engine.buildFullPaper(bank, 2023).map(id => lookup.get(id));
+  const state = addSession(Engine.defaultState(), 'complete-paper', paper, () => true, '2026-12-21', 'year');
+  assert.equal(Engine.summarize(bank, state).placementComplete, true);
+  assert.equal(Engine.summarize(amc8, state).placementComplete, true);
+  assert.equal(Engine.summarize(amc10, state).placementComplete, false);
+  const partial = addSession(Engine.defaultState(), 'partial', paper.slice(0, 24), () => true, '2026-12-21', 'year');
+  assert.equal(Engine.summarize(bank, partial).placementComplete, false);
+  const reordered = addSession(Engine.defaultState(), 'reordered', paper.slice().reverse(), () => true, '2026-12-21', 'year');
+  assert.equal(Engine.summarize(bank, reordered).placementComplete, false);
+  const mixed = paper.slice(); mixed[0] = amc10[0];
+  assert.equal(Engine.summarize(bank, addSession(Engine.defaultState(), 'mixed', mixed, () => true, '2026-12-21', 'year')).placementComplete, false);
+});
+
+test('guessed reports and fractional question timings round-trip without inventing legacy reports', () => {
+  const items = amc10.slice(0, 3);
+  const completed = session('reported', items, Object.fromEntries(items.map(q => [q.id, q.answer])));
+  completed.guesses = {[items[0].id]: true, [items[1].id]: false};
+  completed.questionSeconds = {[items[0].id]: 12.25, [items[1].id]: 0};
+  let state = Engine.recordSession(Engine.defaultState(), completed);
+  const legacy = session('legacy', [items[0]], {[items[0].id]: items[0].answer});
+  state = Engine.recordSession(state, legacy);
+  const active = {...completed, id: 'active-reported', currentIndex: 1};
+  delete active.submittedAt;
+  state.activeSession = active;
+  const result = Engine.validateImport(JSON.parse(JSON.stringify({state})), bank);
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.deepEqual(result.state, state);
+  assert.equal(Object.hasOwn(result.state.sessions[1], 'guesses'), false);
+  const rows = Engine.scoreSession(bank, result.state.sessions[0]).questionResults;
+  assert.deepEqual(rows.map(row => row.guessed), [true, false, null]);
+  assert.deepEqual(rows.map(row => row.seconds), [12.25, 0, null]);
+  assert.equal(Engine.scoreSession(bank, result.state.sessions[1]).questionResults[0].guessed, null);
+});
+
+test('guess and timing summaries reconcile without changing scores or counting unanswered guesses', () => {
+  const items = amc10.slice(0, 6);
+  const record = session('metrics', items, {
+    [items[0].id]: items[0].answer, [items[1].id]: wrong(items[1]),
+    [items[2].id]: items[2].answer, [items[3].id]: items[3].answer,
+    [items[5].id]: wrong(items[5])
+  });
+  record.guesses = {[items[0].id]: true, [items[1].id]: true, [items[2].id]: false, [items[4].id]: true, [items[5].id]: false};
+  record.questionSeconds = {[items[0].id]: 12.25, [items[1].id]: 0, [items[2].id]: 7.75, [items[4].id]: 3};
+  const scored = Engine.scoreSession(bank, record);
+  const unreported = {...record};
+  delete unreported.guesses;
+  assert.equal(scored.correct, 3);
+  assert.equal(scored.correct, Engine.scoreSession(bank, unreported).correct);
+  assert.equal(scored.percent, 50);
+  assert.equal(scored.answered, 5);
+  assert.equal(scored.questionResults[4].guessed, null);
+  assert.equal(scored.questionResults[4].seconds, 3, 'time spent on unanswered questions remains useful');
+  const expected = {guessedCount: 2, guessedCorrect: 1, notGuessedCount: 2, notGuessedCorrect: 1, unknownGuessCount: 1, totalQuestionSeconds: 23, timedQuestionCount: 4, averageQuestionSeconds: 5.75};
+  const state = Engine.recordSession(Engine.defaultState(), record);
+  const summary = Engine.summarize(bank, state);
+  for (const [key, value] of Object.entries(expected)) {
+    assert.equal(scored[key], value, 'score.' + key);
+    assert.equal(summary[key], value, 'summary.' + key);
+    if (key !== 'averageQuestionSeconds') {
+      assert.equal(scored.topicBreakdown.reduce((sum, topic) => sum + topic[key], 0), value, 'score topics.' + key);
+      assert.equal(summary.topicStats.reduce((sum, topic) => sum + topic[key], 0), value, 'summary topics.' + key);
+      assert.equal(scored.contestBreakdown.reduce((sum, contest) => sum + contest[key], 0), value, 'score contests.' + key);
+    }
+  }
+  assert.equal(scored.guessedCount + scored.notGuessedCount + scored.unknownGuessCount, scored.answered);
+  const empty = Engine.summarize(bank, Engine.defaultState());
+  assert.equal(empty.averageQuestionSeconds, null);
+  assert.equal(empty.timedQuestionCount, 0);
+  assert.equal(Engine.summarize(amc8, state).totalQuestionSeconds, 0, 'contest-specific summaries do not leak unrelated timing');
+});
+
+test('guess imports reject malformed values and out-of-session question IDs', () => {
+  const items = amc10.slice(0, 2);
+  const record = session('bad-guess', items, {[items[0].id]: items[0].answer});
+  const invalid = [null, [], 'yes', true, {[items[0].id]: 'true'}, {[items[0].id]: 1}, {[items[0].id]: null}, {[items[0].id]: undefined}, {[amc10[2].id]: false}, JSON.parse('{"__proto__": {"polluted": true}}')];
+  for (const guesses of invalid) {
+    const state = Engine.defaultState();
+    state.sessions = [{...record, guesses}];
+    const result = Engine.validateImport(state, bank);
+    assert.equal(result.ok, false, 'invalid report: ' + JSON.stringify(guesses));
+    assert.equal(result.state, null);
+    assert.throws(() => Engine.recordSession(Engine.defaultState(), state.sessions[0]));
+  }
+  const state = Engine.recordSession(Engine.defaultState(), {...record, guesses: {}});
+  assert.equal(Engine.validateImport(state, bank).ok, true);
+  assert.equal(Engine.scoreSession(bank, state.sessions[0]).unknownGuessCount, 1);
+});
+
+test('a correct guessed answer retains its score and receives next-day review', () => {
+  const q = amc10.find(q => q.practiceTier === 'core' && q.topic === 'Geometry');
+  const guessed = session('lucky-answer', [q], {[q.id]: q.answer}, '2026-12-21');
+  guessed.guesses = {[q.id]: true};
+  let state = Engine.recordSession(Engine.defaultState(), guessed);
+  assert.equal(Engine.scoreSession(bank, guessed).correct, 1);
+  assert.equal(Engine.summarize(bank, state).firstAttemptAccuracy, 1);
+  assert.ok(!Engine.buildDailyPlan(bank, state, '2026-12-21').questionIds.includes(q.id));
+  const tomorrow = Engine.buildDailyPlan(bank, state, '2026-12-22');
+  assert.ok(tomorrow.questionIds.includes(q.id));
+  assert.match(tomorrow.reasons[q.id], /guessed answer/);
+  const recalled = session('understood-answer', [q], {[q.id]: q.answer}, '2026-12-22');
+  recalled.guesses = {[q.id]: false};
+  state = Engine.recordSession(state, recalled);
+  assert.ok(!Engine.buildDailyPlan(bank, state, '2026-12-24').questionIds.includes(q.id));
+  assert.ok(Engine.buildDailyPlan(bank, state, '2026-12-25').questionIds.includes(q.id), 'a confident recall begins a fresh three-day interval');
+});
+
+test('reported guesses do not supply successful core evidence for stretch, while legacy history stays compatible', () => {
+  const items = amc10.filter(q => q.practiceTier === 'core' && q.topic === 'Geometry').slice(0, 3);
+  const record = session('core-reports', items, Object.fromEntries(items.map(q => [q.id, q.answer])), '2026-12-21');
+  let legacyState = Engine.recordSession(Engine.defaultState(), record);
+  assert.equal(Engine.summarize(bank, legacyState).topicStats.find(row => row.topic === 'Geometry').stretchReady, true);
+  record.guesses = Object.fromEntries(items.map(q => [q.id, true]));
+  let state = Engine.recordSession(Engine.defaultState(), record);
+  let geometry = Engine.summarize(bank, state).topicStats.find(row => row.topic === 'Geometry');
+  assert.equal(geometry.currentAccuracy, 1, 'reported score stays accurate');
+  assert.equal(geometry.stretchReady, false);
+  assert.equal(geometry.needsWork, true);
+  const plan = Engine.buildDailyPlan(bank, state, '2026-12-22');
+  assert.ok(!plan.questionIds.some(id => lookup.get(id).practiceTier === 'stretch'));
+  const recall = session('core-recalls', items, Object.fromEntries(items.map(q => [q.id, q.answer])), '2026-12-22');
+  recall.guesses = Object.fromEntries(items.map(q => [q.id, false]));
+  state = Engine.recordSession(state, recall);
+  geometry = Engine.summarize(bank, state).topicStats.find(row => row.topic === 'Geometry');
+  assert.equal(geometry.stretchReady, true);
+  assert.equal(geometry.needsWork, false);
+  assert.equal(geometry.guessedCount, 3);
+  assert.equal(geometry.notGuessedCount, 3);
+});
