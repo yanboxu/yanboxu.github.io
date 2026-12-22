@@ -12,3 +12,31 @@
 
 /* AMC 10 practice controls and full-paper archive. */
 .practice-start-grid{align-items:stretch}.practice-start-grid>.card{display:flex;flex-direction:column;align-items:flex-start}.practice-start-grid>.card>.button-row{margin-top:auto;padding-top:18px}.practice-controls{display:grid;grid-template-columns:1fr 1fr;gap:13px;width:100%;margin:5px 0 0}.practice-controls .practice-topic{grid-column:1/-1}.stretch-card{background:linear-gradient(145deg,#fff 60%,#f8f5ff);border-color:#ded7f0}.stretch-card .button.primary{background:var(--purple);border-color:var(--purple)}.stretch-card .button.primary:hover{background:#6040b5}.problem-card .paper-resource-links{font-size:.74rem;justify-content:flex-start;margin-top:5px}.problem-card .problem-title{font-size:.94rem;line-height:1.4}.problem-card>.button-row{margin-top:auto}.practice-start-grid p{max-width:47ch}#practice-browser{scroll-margin-top:18px}@media(max-width:420px){.practice-controls{grid-template-columns:1fr}.practice-controls .practice-topic{grid-column:auto}}
+
+/* Self-reported guesses and active time on each question. */
+.question-time{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 14px;margin:-4px 0 18px;background:#f4f7fc;border:1px solid #e5eaf4;border-radius:9px;color:var(--muted);font-size:.8rem}
+.question-time>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.question-time .icon{width:17px;height:17px}
+.question-time strong{font-size:1.05rem;font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:.01em;margin-left:3px}
+#question-timer-status{font-size:.73rem}
+.guess-row{display:flex;align-items:center;gap:15px;margin-top:16px}
+.guess-row p{font-size:.78rem;color:var(--muted);margin:0;max-width:45ch;line-height:1.55}
+.guess-toggle{flex-shrink:0;border-color:#d7cbed;min-height:44px;transition:background .15s,color .15s}
+.guess-toggle.guessed{background:var(--purple-soft);color:var(--purple);border-color:#c9b5ec}
+.guess-symbol{width:18px;height:18px;display:inline-grid;place-items:center;border:1.5px solid currentColor;border-radius:50%;font-size:.78rem;font-weight:750;line-height:1}
+.question-dot.guessed:before{content:"?";position:absolute;left:2px;bottom:1px;display:grid;place-items:center;width:12px;height:12px;background:var(--purple);color:#fff;border-radius:50%;font-size:9px;font-weight:750;line-height:1}
+.question-dot.guessed.current:before{background:#fff;color:var(--purple)}
+.legend{display:flex;flex-wrap:wrap;gap:5px 10px}
+.legend span{display:inline-flex;align-items:center;white-space:nowrap}
+.legend .flag-marker{margin-left:0}
+.legend .guess-marker{width:12px;height:12px;margin-left:0;background:var(--purple);color:#fff;border-radius:50%;font-size:9px;font-style:normal;font-weight:750;display:inline-grid;place-items:center;line-height:1}
+.metrics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.metrics-grid>div{display:flex;flex-direction:column;gap:7px;min-width:0}
+.metric-label{color:var(--muted);font-size:.8rem;font-weight:600}
+.metrics-grid strong{font-size:1.5rem;font-weight:750;line-height:1.2;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.metric-detail{font-size:.76rem;color:var(--muted);line-height:1.5}
+.metrics-note{margin:18px 0 0;padding-top:15px;border-top:1px solid var(--line);line-height:1.65}
+.guess-result,.guess-result strong{color:var(--purple)}
+.learning-metrics .card-header{margin-bottom:21px}
+@media(max-width:740px){.guess-row{align-items:flex-start;gap:12px}.guess-toggle{font-size:.82rem;padding:10px 12px}.guess-row p{font-size:.74rem}.question-time{padding:10px 11px;gap:5px;margin-bottom:15px}.question-time>div{gap:6px}.question-time strong{font-size:1rem}.metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}.metrics-grid strong{font-size:1.35rem}.metrics-note{font-size:.78rem}.question-dot.guessed:before{width:9px;height:9px;font-size:7px;left:1px;bottom:1px}}
+@media(max-width:420px){.guess-row{flex-direction:column;gap:9px}.guess-row p{max-width:none}.question-time{align-items:flex-start}.question-time>div{width:100%}.question-time strong{margin-left:auto}.metrics-grid{gap:19px 12px}}

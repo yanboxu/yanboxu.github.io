@@ -60,6 +60,31 @@
   function bandOf(question) { return clamp(Number(question.band) || Math.ceil(question.number / 5), 1, 5); }
   function topicOf(question) { return TOPICS.indexOf(question.topic) >= 0 ? question.topic : 'Logic & Data'; }
   function answerOf(value) { return typeof value === 'string' && LETTERS.indexOf(value.toUpperCase()) >= 0 ? value.toUpperCase() : null; }
+  function guessOf(session, id, answered) {
+    var guesses = session && session.guesses;
+    return answered && own(guesses, id) && typeof guesses[id] === 'boolean' ? guesses[id] : null;
+  }
+  function secondsOf(session, id) {
+    var times = session && session.questionSeconds;
+    return own(times, id) && finiteNonnegative(times[id], 366 * 86400) ? times[id] : null;
+  }
+  function attemptMetrics(rows) {
+    var guessed = rows.filter(function (row) { return row.answered && row.guessed === true; });
+    var notGuessed = rows.filter(function (row) { return row.answered && row.guessed === false; });
+    var timed = rows.filter(function (row) { return row.seconds !== null && Number.isFinite(row.seconds); });
+    var totalSeconds = timed.reduce(function (sum, row) { return sum + row.seconds; }, 0);
+    return {
+      guessedCount: guessed.length, guessedCorrect: guessed.filter(function (row) { return row.correct; }).length,
+      notGuessedCount: notGuessed.length, notGuessedCorrect: notGuessed.filter(function (row) { return row.correct; }).length,
+      unknownGuessCount: rows.filter(function (row) { return row.answered && row.guessed === null; }).length,
+      totalQuestionSeconds: totalSeconds, timedQuestionCount: timed.length,
+      averageQuestionSeconds: timed.length ? totalSeconds / timed.length : null
+    };
+  }
+  // Scores count every correct answer. Adaptive decisions require a successful
+  // recall rather than a reported guess; older unreported answers retain their
+  // original behavior so existing study histories do not change retroactively.
+  function successfulRecall(event) { return event.correct && event.guessed !== true; }
   function byId(bank) {
     var map = new Map();
     arrayBank(bank).forEach(function (q) {
@@ -109,7 +134,7 @@
     var answers = (session && session.answers) || {};
     var rows = ids.map(function (id) {
       var q = questions.get(id), answer = answerOf(answers[id]), correctAnswer = answerOf(q.answer);
-      return { id: id, answer: answer, correctAnswer: correctAnswer, correct: answer !== null && answer === correctAnswer, unanswered: answer === null, topic: topicOf(q), band: bandOf(q), contest: contestOf(q), practiceTier: practiceTierOf(q) };
+      return { id: id, answer: answer, correctAnswer: correctAnswer, correct: answer !== null && answer === correctAnswer, answered: answer !== null, unanswered: answer === null, guessed: guessOf(session, id, answer !== null), seconds: secondsOf(session, id), topic: topicOf(q), band: bandOf(q), contest: contestOf(q), practiceTier: practiceTierOf(q) };
     });
     var correct = rows.filter(function (item) { return item.correct; }).length;
     var unanswered = rows.filter(function (item) { return item.unanswered; }).length;
@@ -117,14 +142,14 @@
       var matching = rows.filter(function (row) { return row.topic === topic; });
       var hits = matching.filter(function (row) { return row.correct; }).length;
       var skips = matching.filter(function (row) { return row.unanswered; }).length;
-      return { topic: topic, total: matching.length, answered: matching.length - skips, unanswered: skips, correct: hits, accuracy: matching.length ? hits / matching.length : null };
+      return Object.assign({ topic: topic, total: matching.length, answered: matching.length - skips, unanswered: skips, correct: hits, accuracy: matching.length ? hits / matching.length : null }, attemptMetrics(matching));
     });
     var contestBreakdown = ['AMC8', 'AMC10'].map(function (contest) {
       var matching = rows.filter(function (row) { return row.contest === contest; });
       var hits = matching.filter(function (row) { return row.correct; }).length;
-      return { contest: contest, total: matching.length, correct: hits, accuracy: matching.length ? hits / matching.length : null };
+      return Object.assign({ contest: contest, total: matching.length, correct: hits, accuracy: matching.length ? hits / matching.length : null }, attemptMetrics(matching));
     });
-    return { contestBreakdown: contestBreakdown, correct: correct, total: rows.length, answered: rows.length - unanswered, unanswered: unanswered, incorrect: rows.length - unanswered - correct, accuracy: rows.length ? correct / rows.length : 0, percent: rows.length ? 100 * correct / rows.length : 0, topicBreakdown: topicBreakdown, questionResults: rows };
+    return Object.assign({ contestBreakdown: contestBreakdown, correct: correct, total: rows.length, answered: rows.length - unanswered, unanswered: unanswered, incorrect: rows.length - unanswered - correct, accuracy: rows.length ? correct / rows.length : 0, percent: rows.length ? 100 * correct / rows.length : 0, topicBreakdown: topicBreakdown, questionResults: rows }, attemptMetrics(rows));
   }
 
   function histories(bank, state) {
@@ -141,7 +166,7 @@
         var q = questions.get(id);
         if (!q) return;
         var answer = answerOf((session.answers || {})[id]);
-        var event = { id: id, topic: topicOf(q), band: bandOf(q), contest: contestOf(q), practiceTier: practiceTierOf(q), correct: answer !== null && answer === answerOf(q.answer), answered: answer !== null, date: localDay(session.submittedAt), timestamp: Date.parse(session.submittedAt), sessionId: session.id };
+        var event = { id: id, topic: topicOf(q), band: bandOf(q), contest: contestOf(q), practiceTier: practiceTierOf(q), correct: answer !== null && answer === answerOf(q.answer), answered: answer !== null, guessed: guessOf(session, id, answer !== null), seconds: secondsOf(session, id), date: localDay(session.submittedAt), timestamp: Date.parse(session.submittedAt), sessionId: session.id };
         if (!map.has(id)) map.set(id, []);
         map.get(id).push(event); attempts.push(event);
       });
@@ -152,7 +177,7 @@
     if (!events.length) return 2;
     var recent = events.slice().sort(function (a, b) { return b.timestamp - a.timestamp; }).slice(0, 8);
     var averageBand = recent.reduce(function (sum, e) { return sum + e.band; }, 0) / recent.length;
-    var rate = recent.filter(function (e) { return e.correct; }).length / recent.length;
+    var rate = recent.filter(successfulRecall).length / recent.length;
     var adjustment = recent.length >= 3 ? (rate >= 0.75 ? 1 : (rate < 0.45 ? -1 : 0)) : 0;
     return clamp(Math.round(averageBand) + adjustment, 1, 5);
   }
@@ -170,30 +195,33 @@
       var current = latest.filter(function (e) { return e.topic === topic; });
       var initialCorrect = initial.filter(function (e) { return e.correct; }).length;
       var currentCorrect = current.filter(function (e) { return e.correct; }).length;
+      var adaptiveCorrect = current.filter(successfulRecall).length;
+      var adaptiveRate = current.length ? adaptiveCorrect / current.length : null;
       var initialRate = initial.length ? initialCorrect / initial.length : null;
       var currentRate = current.length ? currentCorrect / current.length : null;
       var practice = current.filter(function (event) { return event.contest === 'AMC10'; }).sort(function (a, b) { return b.timestamp - a.timestamp || a.id.localeCompare(b.id); }).slice(0, 8);
       var practiceRate = practice.length ? practice.filter(function (event) { return event.correct; }).length / practice.length : null;
       var core = current.filter(function (event) { return event.contest === 'AMC10' && event.practiceTier === 'core'; }).sort(function (a, b) { return b.timestamp - a.timestamp || a.id.localeCompare(b.id); }).slice(0, 8);
-      var coreRate = core.length ? core.filter(function (event) { return event.correct; }).length / core.length : null;
-      var targetTier = (practice.length >= 3 && practiceRate < 0.45) || (!practice.length && current.length >= 2 && currentRate < 0.45) ? 'bridge' : 'core';
-      return {
+      var coreRate = core.length ? core.filter(successfulRecall).length / core.length : null;
+      var practiceRecallRate = practice.length ? practice.filter(successfulRecall).length / practice.length : null;
+      var targetTier = (practice.length >= 3 && practiceRecallRate < 0.45) || (!practice.length && current.length >= 2 && adaptiveRate < 0.45) ? 'bridge' : 'core';
+      return Object.assign({
         topic: topic, attempts: all.length, correct: all.filter(function (e) { return e.correct; }).length,
         accuracy: initialRate, firstAttemptAccuracy: initialRate, currentAccuracy: currentRate,
         allAttemptAccuracy: all.length ? all.filter(function (e) { return e.correct; }).length / all.length : null,
-        uniqueAttempted: initial.length, uniqueCorrect: currentCorrect, firstAttemptCorrect: initialCorrect,
+        uniqueAttempted: initial.length, uniqueCorrect: currentCorrect, firstAttemptCorrect: initialCorrect, adaptiveCorrect: adaptiveCorrect,
         // Legacy band describes AMC 8 history only; the daily selector uses practiceTier.
         band: suggestedBand(current.filter(function (event) { return event.contest === 'AMC8'; })),
         practiceTier: targetTier, practiceAttempts: practice.length, practiceAccuracy: practiceRate,
         stretchReady: core.length >= 3 && coreRate >= 0.75,
-        needsWork: current.length >= 2 && currentRate < 0.65
-      };
+        needsWork: current.length >= 2 && adaptiveRate < 0.65
+      }, attemptMetrics(all));
     });
     var dates = new Set(history.attempts.map(function (e) { return e.date; }).filter(Boolean));
     var day = dayNumber(today), streak = 0;
     if (!dates.has(today)) day--;
     while (Number.isFinite(day) && dates.has(dayFromNumber(day))) { streak++; day--; }
-    return {
+    return Object.assign({
       attempts: history.attempts.length, answered: history.attempts.filter(function (e) { return e.answered; }).length,
       correct: correct, accuracy: history.attempts.length ? correct / history.attempts.length : null,
       uniqueAttempted: first.length, uniqueCorrect: latestCorrect,
@@ -211,7 +239,7 @@
         });
       }),
       historyDates: Array.from(dates).sort()
-    };
+    }, attemptMetrics(history.attempts));
   }
 
   /* Plans use only AMC 10 practice. Completed AMC 8 assessments inform topic
@@ -244,7 +272,7 @@
     function stableTie(q) { return (hash(dateString + '|' + q.id) % 1000) / 1000; }
     function needFor(topic) {
       var stat = stats.get(topic);
-      return stat && stat.uniqueAttempted ? 1 - (stat.uniqueCorrect + 1) / (stat.uniqueAttempted + 2) : 0.56;
+      return stat && stat.uniqueAttempted ? 1 - (stat.adaptiveCorrect + 1) / (stat.uniqueAttempted + 2) : 0.56;
     }
     function candidateScore(q) {
       var topic = topicOf(q), stat = stats.get(topic);
@@ -266,16 +294,16 @@
       var list = history.byQuestion.get(q.id);
       if (!list || seenToday.has(q.id)) return;
       var last = list[list.length - 1], correctRun = 0;
-      for (var i = list.length - 1; i >= 0 && list[i].correct; i--) correctRun++;
-      var interval = last.correct ? [3, 7, 14, 30][Math.min(correctRun - 1, 3)] : 1;
+      for (var i = list.length - 1; i >= 0 && successfulRecall(list[i]); i--) correctRun++;
+      var interval = successfulRecall(last) ? [3, 7, 14, 30][Math.min(correctRun - 1, 3)] : 1;
       var overdue = day - dayNumber(last.date) - interval;
       if (overdue >= 0) due.push({ question: q, last: last, overdue: overdue });
     });
-    due.sort(function (a, b) { return Number(a.last.correct) - Number(b.last.correct) || b.overdue - a.overdue || candidateScore(b.question) - candidateScore(a.question) || a.question.id.localeCompare(b.question.id); });
+    due.sort(function (a, b) { return Number(successfulRecall(a.last)) - Number(successfulRecall(b.last)) || b.overdue - a.overdue || candidateScore(b.question) - candidateScore(a.question) || a.question.id.localeCompare(b.question.id); });
     var reviewQuota = Math.min(due.length, Math.max(1, Math.floor(requestedCount * 0.3)));
     for (var review = 0; review < due.length && chosen.length < reviewQuota; review++) {
       var item = due[review];
-      add(item.question, item.last.correct ? 'Spaced recall · ' + topicOf(item.question) : 'Revisit a missed question · ' + topicOf(item.question));
+      add(item.question, (item.last.guessed === true ? 'Revisit a guessed answer · ' : successfulRecall(item.last) ? 'Spaced recall · ' : 'Revisit a missed question · ') + topicOf(item.question));
     }
     var stretch = pool.filter(function (q) { return practiceTierOf(q) === 'stretch' && !used.has(q.id) && !seenToday.has(q.id) && !history.byQuestion.has(q.id) && stats.get(topicOf(q)).stretchReady; });
     var holdStretch = stretch.length && stretchUsed < stretchLimit ? 1 : 0;
@@ -322,8 +350,8 @@
     var selected = [], used = new Set(), topicUse = {}, reasons = {};
     function rank(q) {
       var events = history.byQuestion.get(q.id), stat = stats.get(topicOf(q)), last = events && events[events.length - 1];
-      var exposure = seenToday.has(q.id) ? -200 : (!events ? 100 : (!last.correct ? 50 : 0));
-      var need = stat.uniqueAttempted ? 1 - (stat.uniqueCorrect + 1) / (stat.uniqueAttempted + 2) : 0.56;
+      var exposure = seenToday.has(q.id) ? -200 : (!events ? 100 : (!successfulRecall(last) ? 50 : 0));
+      var need = stat.uniqueAttempted ? 1 - (stat.adaptiveCorrect + 1) / (stat.uniqueAttempted + 2) : 0.56;
       return exposure + 50 * need - 20 * (topicUse[topicOf(q)] || 0) + (hash(date + '|' + tier + '|' + q.id) % 1000) / 1000;
     }
     while (selected.length < count) {
@@ -371,6 +399,15 @@
       if (value.questionIds.indexOf(id) < 0 || !finiteNonnegative(value.questionSeconds[id], 366 * 86400)) throw new Error('Per-question timing is invalid.');
       questionSeconds[id] = value.questionSeconds[id];
     });
+    var guesses;
+    if (own(value, 'guesses')) {
+      if (!plainObject(value.guesses)) throw new Error('Guessed answers must be an object.');
+      guesses = {};
+      Object.keys(value.guesses).forEach(function (id) {
+        if (value.questionIds.indexOf(id) < 0 || typeof value.guesses[id] !== 'boolean') throw new Error('A guessed answer must be true or false for a question in its session.');
+        guesses[id] = value.guesses[id];
+      });
+    }
     if (value.timed !== undefined && typeof value.timed !== 'boolean') throw new Error('Timed mode must be true or false.');
     var result = {
       id: value.id, kind: value.kind, label: typeof value.label === 'string' ? value.label.slice(0, 160) : value.kind,
@@ -378,6 +415,7 @@
       startedAt: value.startedAt, durationSeconds: value.durationSeconds || 0, questionSeconds: questionSeconds,
       timed: value.timed !== false
     };
+    if (guesses !== undefined) result.guesses = guesses;
     if (value.submittedAt) result.submittedAt = value.submittedAt;
     if (value.date !== undefined) {
       if (!Number.isFinite(dayNumber(value.date))) throw new Error('A practice date is invalid.');
@@ -483,7 +521,7 @@
   }
 
   return {
-    version: '2.0.0', TOPICS: TOPICS.slice(), defaultState: defaultState,
+    version: '2.1.0', TOPICS: TOPICS.slice(), defaultState: defaultState,
     buildPlacement: buildPlacement, buildFullPaper: buildFullPaper, buildDailyPlan: buildDailyPlan, buildPracticeSet: buildPracticeSet,
     isAmc8: isAmc8, isAmc10: isAmc10, practiceTierOf: practiceTierOf, questionLabel: questionLabel,
     scoreSession: scoreSession, summarize: summarize, recordSession: recordSession,
