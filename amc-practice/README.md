@@ -72,6 +72,31 @@ sessions saved by the older timer, the studio uses already recorded session
 or question time and opens paused; it does not charge the time since the last
 visit. Unmeasured intervals from the older timer cannot be reconstructed.
 
+## End a session and choose another
+
+Use **Pause** for a break that will continue with the same attempt. Choose
+**End session** to stop the current attempt and select a new test or practice
+set. The button is available while studying, on the paused session screen,
+and beside the paused session on Home. Starting another activity while a
+session is open offers a confirmation to end that attempt first.
+
+Ending stops all timers and retains entered answers, guessed-answer marks,
+review flags, and active time as an **ended, unsubmitted session**. This partial
+work remains in saved history and local export/import backups. Saved-work review
+makes the correct answers and worked solutions available after the session ends.
+It receives no
+score, placement credit, or recommendation credit and does not count toward
+completed-session statistics. Use Pause instead when the same attempt should
+remain resumable.
+
+An ended daily set does not count as today's completed practice. New daily
+sets continue to use equal numbers of GPT-generated and AMC 10 problems within
+the selected target. Ending the initial placement does not unlock the other
+study activities; start the placement again and submit it when ready.
+
+Ended sessions remain on the learner's own device, just like other progress.
+They are not uploaded to the repository, the site owner, or a teacher.
+
 ## Practice targets
 
 **Settings → Practice target** offers Automatic and four manual choices:
@@ -136,7 +161,8 @@ their own device or a separate browser profile. Changing the displayed name
 does not create another independent history. Clearing site data or using a
 different browser can remove or hide locally stored progress.
 
-**Settings → Export backup** downloads a JSON file directly to the user's
+**Settings → Export backup** includes completed results, ended partial sessions,
+and any currently paused work in a JSON file downloaded directly to the user's
 device. **Import backup** reads a file locally after confirmation. A parent
 can transfer that file between devices manually. Neither action uploads it.
 Keep backup files private; never commit them to the website repository.
