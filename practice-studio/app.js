@@ -24,8 +24,8 @@
   const practiceYears = [...new Set(amc10Bank.map(q => q.year))].sort((a, b) => b - a);
   const topics = ['Arithmetic', 'Algebra', 'Geometry', 'Counting & Probability', 'Logic & Data'];
   const topicSymbols = { Arithmetic: '+', Algebra: 'x', Geometry: '△', 'Counting & Probability': '%', 'Logic & Data': '≡' };
-  const tierNames = { bridge: 'Bridge', core: 'Core practice', stretch: 'Stretch' };
-  const tierRanges = { bridge: '#8–9', core: '#10–15', stretch: '#16–18' };
+  const tierNames = { all: 'Target practice', foundation: 'Foundation', bridge: 'Bridge', core: 'Core practice', stretch: 'Stretch' };
+  const tierRanges = { foundation: '#1–7', bridge: '#8–9', core: '#10–15', stretch: '#16–18' };
   const qaTag = (new URLSearchParams(location.search).get('qa') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
   const STORAGE_KEY = 'albert-amc8-studio-v1' + (qaTag ? '-qa-' + qaTag : '');
   const SYNC_KEY = STORAGE_KEY + '-github-sync';
@@ -34,6 +34,8 @@
   const letters = ['A', 'B', 'C', 'D', 'E'];
   let storageError = '';
   let savedStateText = null;
+  let stateGeneration = 0;
+  let navigationGeneration = 0;
   let state = loadState();
   let toastTimer;
   let submitting = false;
@@ -41,6 +43,7 @@
   let preparing = false;
   let cacheBusy = false;
   const questionTimer = T.createTracker();
+  const sessionTimer = T.createSessionTracker();
   let readyQuestion = null;
   let questionRenderToken = 0;
   let questionLoadFailed = false;
@@ -112,6 +115,25 @@
   function practiceOptions(selected) {
     return '<option value="">All topics</option>' + topics.map(t => '<option value="' + h(t) + '"' + (selected === t ? ' selected' : '') + '>' + h(t) + '</option>').join('');
   }
+  function currentPracticeTarget() { return E.resolvePracticeTarget(bank, state); }
+  function practiceRangeText(target) { return 'AMC 10 #' + target.amc10Min + '–' + target.amc10Max; }
+  function eligiblePracticeQuestions(target) {
+    return amc10Bank.filter(q => E.questionInPracticeTarget(q, target || currentPracticeTarget()));
+  }
+  function availablePracticeTiers(questions) {
+    return ['foundation', 'bridge', 'core', 'stretch'].filter(tier => questions.some(q => tierOf(q) === tier));
+  }
+  function targetTierLabel(tier, questions) {
+    const numbers = questions.filter(q => tierOf(q) === tier).map(q => q.number);
+    return tierNames[tier] + ' · ' + (numbers.length ? '#' + Math.min(...numbers) + '–' + Math.max(...numbers) : tierRanges[tier]);
+  }
+  function practiceTargetDetails(target) {
+    const recommended = target.recommendation || E.recommendPracticeTarget(bank, state);
+    return '<div class="target-summary"><span class="pill ' + (target.mode === 'auto' ? 'blue' : 'purple') + '">' + (target.mode === 'auto' ? 'Automatic recommendation' : 'Your choice') + '</span><strong>' + h(target.label) + '</strong><p class="muted small">Practice from <strong>' + h(practiceRangeText(target)) + '</strong> · ' + eligiblePracticeQuestions(target).length + ' questions in this range.</p><p class="target-recommendation small"><strong>Recommended for you: ' + h(recommended.label) + '.</strong> ' + h(recommended.reason || 'Your placement and recent practice help choose a useful starting point.') + '</p></div>';
+  }
+  function practiceTargetNotice(title) {
+    return '<section class="card practice-target-bar"><div><h2>' + h(title || 'Your practice target') + '</h2>' + practiceTargetDetails(currentPracticeTarget()) + '</div><a class="button small" href="#settings">Change target</a></section>';
+  }
   function uid() { return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'session-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9); }
   function loadState() {
     try {
@@ -130,6 +152,7 @@
   function saveState() {
     if (studyBlocked()) return false;
     questionTimer.flush();
+    sessionTimer.flush();
     try {
       if (localStorage.getItem(STORAGE_KEY) !== savedStateText) { blockOtherTab(); return false; }
       const serialized = JSON.stringify(state);
@@ -169,6 +192,7 @@
   function snapshotState() {
     if (localStorage.getItem(STORAGE_KEY) !== savedStateText) { blockOtherTab(); throw new Error('Another tab changed progress. Reload this tab before syncing.'); }
     questionTimer.flush();
+    sessionTimer.flush();
     return validState(state);
   }
   function syncDirty() { return !!syncMeta && (!syncMeta.baseline || S.canonical(state) !== S.canonical(syncMeta.baseline)); }
@@ -195,14 +219,18 @@
     localStorage.setItem(SYNC_KEY, JSON.stringify(syncMeta));
   }
   function stopForReplacement() {
-    pauseQuestionTime();
+    stopTimers();
+    preparePausedSession(state.activeSession);
     readyQuestion = null;
     questionRenderToken++;
+    stateGeneration++;
+    navigationGeneration++;
   }
   function applySyncedState(value) {
     const next = validState(value);
     stopForReplacement();
     if (crossTabBlocked || localStorage.getItem(STORAGE_KEY) !== savedStateText) { blockOtherTab(); throw new Error('Another tab changed progress. Reload this tab before syncing.'); }
+    preparePausedSession(next.activeSession);
     const serialized = JSON.stringify(next);
     localStorage.setItem(STORAGE_KEY, serialized);
     savedStateText = serialized;
@@ -406,7 +434,7 @@
   function shell(content, current) {
     const labels = { home: 'Home', placement: 'Placement test', papers: 'AMC 8 full tests', daily: 'Daily practice', library: 'AMC 10 practice', progress: 'Progress', settings: 'Settings', session: 'In progress', review: 'Results & review' };
     const name = state.profile.name || 'Albert';
-    const activeBanner = state.activeSession && current !== 'session' ? '<div class="notice"><p><strong>' + h(state.activeSession.label) + '</strong> is in progress.' + (state.activeSession.timed ? ' The timer is still running.' : ' Your answers are saved.') + '</p><a href="#session" class="button primary small">Continue</a></div>' : '';
+    const activeBanner = state.activeSession && current !== 'session' ? '<div class="notice"><p><strong>' + h(state.activeSession.label) + '</strong> is paused. All timers are stopped, and your answers are saved.</p><button class="button primary small" data-action="resume-session">Continue</button></div>' : '';
     const errorBanner = storageError ? '<div class="notice error" role="alert"><p>' + h(storageError) + '</p><a class="button small" href="#settings">Settings</a></div>' : '';
     root.innerHTML = '<aside class="sidebar"><a class="brand" href="#home" aria-label="AMC 8 Studio home"><div class="brand-mark">A8</div><div><div class="brand-title">AMC 8 Studio</div><div class="brand-subtitle">' + h(name) + '’s study space</div></div></a><div class="nav-label">Your workspace</div><nav class="nav-list" aria-label="Main navigation">' + navLink('home', 'Home', 'home', current) + navLink('papers', 'AMC 8 full tests', 'test', current) + navLink('daily', 'Daily practice', 'spark', current) + navLink('library', 'AMC 10 practice', 'books', current) + navLink('progress', 'Progress', 'chart', current) + navLink('settings', 'Settings', 'settings', current) + '</nav><div class="sidebar-note"><strong>A little practice, every day.</strong>Make time to understand a solution, not just to choose an answer.</div></aside><div class="workspace"><header class="topbar"><div class="breadcrumb">AMC 8 Studio <span aria-hidden="true"> / </span> <strong>' + h(labels[current] || 'Home') + '</strong></div><div class="top-actions"><span class="local-badge">' + icon('save') + h(syncLabel()) + '</span><div class="avatar" aria-label="' + h(name) + '">' + h(name.charAt(0).toUpperCase()) + '</div></div></header><main id="main" tabindex="-1">' + errorBanner + activeBanner + content + '<footer class="app-footer"><span>Problems © Mathematical Association of America. Source: <a href="https://live.poshenloh.com/past-contests/amc8" target="_blank" rel="noopener noreferrer">LIVE by Po-Shen Loh</a> · AMC 8 &amp; AMC 10.</span><span>Personal study · Private sync is optional</span></footer></main></div>';
     document.title = name + '’s AMC 8 Studio · ' + (labels[current] || 'Home');
@@ -469,15 +497,15 @@
     const name = state.profile.name;
     const phase = Math.max(0, Math.min(3, Math.floor((31 - days) / 7)));
     const phases = [['Find your starting point', 'Take the placement test and review each missed problem.'], ['Build your foundations', 'Work on weak topics and revisit mistakes after a short break.'], ['Connect your ideas', 'Mix topics and practice choosing efficient approaches.'], ['Get ready for test day', 'Try the reserved recent papers, then keep practice light.']];
-    const primary = state.activeSession ? '<a class="button primary" href="#session">Continue your session</a>' : stats.placementComplete ? '<a class="button primary" href="#daily">Open today’s practice</a>' : '<a class="button primary" href="#placement">Take your placement test</a>';
+    const primary = state.activeSession ? '<button class="button primary" data-action="resume-session">Continue your session</button>' : stats.placementComplete ? '<a class="button primary" href="#daily">Open today’s practice</a>' : '<a class="button primary" href="#placement">Take your placement test</a>';
     const introTitle = stats.placementComplete ? 'A fresh set, shaped by your progress.' : 'Let’s find your starting point.';
-    const intro = stats.placementComplete ? 'Your daily set uses selected AMC 10 problems, with attention to weaker topics, spaced review, and stretch when you are ready.' : 'Start with a complete AMC 8 paper. Use AMC 10 problems for daily practice and keep the AMC 8 papers together as full tests.';
-    const content = heading('Welcome back, ' + name + '.', 'A focused place to prepare, practice, and understand your progress.') + '<div class="hero-grid"><section class="card hero"><span class="pill blue">' + (stats.placementComplete ? 'Your next step' : 'Start with the placement test') + '</span><h2>' + introTitle + '</h2><p>' + intro + '</p><div class="button-row">' + primary + '<a class="button ghost" href="#library">Explore AMC 10 practice</a></div></section><aside class="card countdown"><div class="eyebrow">Your target date</div><div class="number">' + days + '</div><div class="unit">days to go</div><p class="date">' + icon('calendar') + ' ' + displayDate(state.profile.contestDate, true) + '</p></aside></div><div class="stat-grid">' + stat('Complete AMC 8 papers', years.length, amc8Bank.length + ' questions in original sets') + stat('AMC 10 practice questions', amc10Bank.length, 'Core practice, bridge, and stretch') + stat('AMC 10 first attempts', practiceStats.uniqueAttempted ? percent(practiceStats.firstAttemptAccuracy) : '—', practiceStats.uniqueAttempted + ' unique practice questions completed') + stat('Study days', stats.studyDays, stats.streak ? stats.streak + '-day current streak' : 'A new day is a new chance') + '</div><div class="grid-2"><section class="card"><div class="card-header"><div><h2>Your topic picture</h2><p class="muted small">First attempts across completed study work</p></div><a class="button ghost small" href="#progress">View progress</a></div>' + topicBars(stats.topicStats) + (!stats.uniqueAttempted ? '<div class="hint section-gap">Complete the placement test to fill in this picture. A few questions give a starting signal, not a final judgment of ability.</div>' : '<p class="muted small section-gap">AMC 8 and AMC 10 topic evidence helps guide practice. The Progress page separates their results.</p>') + '</section><section class="card"><div class="card-header"><div><h2>Recent sessions</h2><p class="muted small">See what changed and what to revisit</p></div></div>' + recentTable(stats.recentSessions.slice(0, 3)) + '</section></div><section class="card section-gap"><div class="card-header"><div><h2>Your month of practice</h2><p class="muted small">A flexible plan for the weeks ahead</p></div><span class="pill purple">One step at a time</span></div><div class="step-list">' + phases.map((item, i) => '<div class="week-card' + (phase === i ? ' current' : '') + '"><div class="week-label">WEEK ' + (i + 1) + '</div><h3>' + item[0] + '</h3><p>' + item[1] + '</p></div>').join('') + '</div></section>';
+    const intro = stats.placementComplete ? 'Your daily set uses AMC 10 problems in your target range, with attention to weaker topics, spaced review, and challenges when you are ready.' : 'Start with a complete AMC 8 paper. Use AMC 10 problems for daily practice and keep the AMC 8 papers together as full tests.';
+    const content = heading('Welcome back, ' + name + '.', 'A focused place to prepare, practice, and understand your progress.') + '<div class="hero-grid"><section class="card hero"><span class="pill blue">' + (stats.placementComplete ? 'Your next step' : 'Start with the placement test') + '</span><h2>' + introTitle + '</h2><p>' + intro + '</p><div class="button-row">' + primary + '<a class="button ghost" href="#library">Explore AMC 10 practice</a></div></section><aside class="card countdown"><div class="eyebrow">Your target date</div><div class="number">' + days + '</div><div class="unit">days to go</div><p class="date">' + icon('calendar') + ' ' + displayDate(state.profile.contestDate, true) + '</p></aside></div>' + practiceTargetNotice() + '<div class="stat-grid">' + stat('Complete AMC 8 papers', years.length, amc8Bank.length + ' questions in original sets') + stat('AMC 10 practice questions', amc10Bank.length, 'Questions #1–18 from each paper') + stat('AMC 10 first attempts', practiceStats.uniqueAttempted ? percent(practiceStats.firstAttemptAccuracy) : '—', practiceStats.uniqueAttempted + ' unique practice questions completed') + stat('Study days', stats.studyDays, stats.streak ? stats.streak + '-day current streak' : 'A new day is a new chance') + '</div><div class="grid-2"><section class="card"><div class="card-header"><div><h2>Your topic picture</h2><p class="muted small">First attempts across completed study work</p></div><a class="button ghost small" href="#progress">View progress</a></div>' + topicBars(stats.topicStats) + (!stats.uniqueAttempted ? '<div class="hint section-gap">Complete the placement test to fill in this picture. A few questions give a starting signal, not a final judgment of ability.</div>' : '<p class="muted small section-gap">AMC 8 and AMC 10 topic evidence helps guide practice. The Progress page separates their results.</p>') + '</section><section class="card"><div class="card-header"><div><h2>Recent sessions</h2><p class="muted small">See what changed and what to revisit</p></div></div>' + recentTable(stats.recentSessions.slice(0, 3)) + '</section></div><section class="card section-gap"><div class="card-header"><div><h2>Your month of practice</h2><p class="muted small">A flexible plan for the weeks ahead</p></div><span class="pill purple">One step at a time</span></div><div class="step-list">' + phases.map((item, i) => '<div class="week-card' + (phase === i ? ' current' : '') + '"><div class="week-label">WEEK ' + (i + 1) + '</div><h3>' + item[0] + '</h3><p>' + item[1] + '</p></div>').join('') + '</div></section>';
     shell(content, 'home');
   }
   function renderPlacement() {
     const previous = state.sessions.filter(s => s.kind === 'placement').slice(-1)[0];
-    const content = heading('Your placement mock test', 'A complete AMC 8 paper gives a useful first snapshot.') + '<div class="placement-layout"><section class="card"><span class="pill blue">2024 AMC 8 · Complete paper</span><h2 class="section-gap">Find what feels comfortable.<br>Discover what to work on next.</h2><p class="muted">The placement uses the complete 2024 AMC 8 paper: all 25 questions in their original order. The 2025 and 2026 papers remain available as fresh full-length tests later.</p><div class="feature-strip"><div class="feature-item"><strong>25</strong><span>real questions</span></div><div class="feature-item"><strong>40 min</strong><span>continuous timer</span></div><div class="feature-item"><strong>A–E</strong><span>multiple choice</span></div></div><div class="button-row"><button class="button primary" data-action="start-placement">' + (previous ? 'Take placement again' : 'Start placement test') + '</button>' + (previous ? '<a href="#review/' + encodeURIComponent(previous.id) + '" class="button">Review previous result</a>' : '') + '</div>' + (previous ? '<p class="muted small section-gap">The placement now uses the full 2024 paper. Your earlier results stay saved. Choose a different full paper for a fresh timed check.</p>' : '<p class="muted small section-gap">Have scratch paper and a pencil ready. Begin when you have a quiet 40 minutes.</p>') + '</section><section class="card"><h2>How the test works</h2><ul class="list-clean rules"><li><span class="check">✓</span><span>One complete paper, with the original question order and answer choices.</span></li><li><span class="check">✓</span><span>Use scratch paper. Work without a calculator or outside help.</span></li><li><span class="check">✓</span><span>Move between questions and flag any you want to revisit.</span></li><li><span class="check">✓</span><span>Answers stay hidden until you submit. Each correct answer earns one point.</span></li><li><span class="check">✓</span><span>The timer keeps running if you switch pages, reload, or close the tab.</span></li></ul><div class="hint section-gap">The score guides practice. It is not an official AMC score, percentile, or calibrated ability estimate.</div></section></div><section class="card section-gap"><h2>What happens next?</h2><div class="grid-3"><div><span class="pill blue">Review</span><h3 class="section-gap">Understand your answers</h3><p class="muted small">See correct, incorrect, and unanswered questions, then open the worked solutions when you are ready.</p></div><div><span class="pill purple">Focus</span><h3 class="section-gap">Choose useful next steps</h3><p class="muted small">Topic and difficulty patterns help your daily practice spend time where it can help.</p></div><div><span class="pill green">Revisit</span><h3 class="section-gap">Make learning stick</h3><p class="muted small">AMC 10 practice revisits mistakes after a gap. AMC 8 questions remain in their full test sets.</p></div></div></section>';
+    const content = heading('Your placement mock test', 'A complete AMC 8 paper gives a useful first snapshot.') + '<div class="placement-layout"><section class="card"><span class="pill blue">2024 AMC 8 · Complete paper</span><h2 class="section-gap">Find what feels comfortable.<br>Discover what to work on next.</h2><p class="muted">The placement uses the complete 2024 AMC 8 paper: all 25 questions in their original order. The 2025 and 2026 papers remain available as fresh full-length tests later.</p><div class="feature-strip"><div class="feature-item"><strong>25</strong><span>real questions</span></div><div class="feature-item"><strong>40 min</strong><span>active study time</span></div><div class="feature-item"><strong>A–E</strong><span>multiple choice</span></div></div><div class="button-row"><button class="button primary" data-action="start-placement">' + (previous ? 'Take placement again' : 'Start placement test') + '</button>' + (previous ? '<a href="#review/' + encodeURIComponent(previous.id) + '" class="button">Review previous result</a>' : '') + '</div>' + (previous ? '<p class="muted small section-gap">The placement now uses the full 2024 paper. Your earlier results stay saved. Choose a different full paper for a fresh timed check.</p>' : '<p class="muted small section-gap">Have scratch paper and a pencil ready. Begin when you have a quiet 40 minutes.</p>') + '</section><section class="card"><h2>How the test works</h2><ul class="list-clean rules"><li><span class="check">✓</span><span>One complete paper, with the original question order and answer choices.</span></li><li><span class="check">✓</span><span>Use scratch paper. Work without a calculator or outside help.</span></li><li><span class="check">✓</span><span>Move between questions and flag any you want to revisit.</span></li><li><span class="check">✓</span><span>Answers stay hidden until you submit. Each correct answer earns one point.</span></li><li><span class="check">✓</span><span>All timers pause when you leave the session, switch tabs, or click Pause. Choose Continue or Resume when you are ready.</span></li></ul><div class="hint section-gap">The score guides practice. It is not an official AMC score, percentile, or calibrated ability estimate.</div></section></div><section class="card section-gap"><h2>What happens next?</h2><div class="grid-3"><div><span class="pill blue">Review</span><h3 class="section-gap">Understand your answers</h3><p class="muted small">See correct, incorrect, and unanswered questions, then open the worked solutions when you are ready.</p></div><div><span class="pill purple">Focus</span><h3 class="section-gap">Choose useful next steps</h3><p class="muted small">Your results recommend a target range. Follow that recommendation or choose your own range in Settings.</p></div><div><span class="pill green">Revisit</span><h3 class="section-gap">Make learning stick</h3><p class="muted small">AMC 10 practice revisits mistakes after a gap. AMC 8 questions remain in their full test sets.</p></div></div></section>';
     shell(content, 'placement');
   }
   function getTodayPlan() { return E.buildDailyPlan(bank, state, localDay()); }
@@ -488,7 +516,8 @@
     const selected = plan.questionIds.map(id => byId.get(id)).filter(Boolean);
     const counts = topics.map(topic => ({ topic, count: selected.filter(q => q.topic === topic).length })).filter(x => x.count);
     const legacy = selected.some(q => E.isAmc8(q));
-    const content = heading('Today’s practice', displayDate(localDay(), true) + ' · A set chosen from your own results.') + (legacy ? '<div class="notice"><p>Your saved set from the earlier version is kept intact. New daily sets use AMC 10 practice questions.</p></div>' : '') + (!stats.placementComplete ? '<div class="notice"><p><strong>A placement test helps personalize this set.</strong> You can also start gently with today’s practice.</p><a class="button small" href="#placement">Placement test</a></div>' : '') + '<div class="grid-2"><section class="card"><span class="pill ' + (finished ? 'green' : 'blue') + '">' + (finished ? 'Today’s set completed' : 'Ready when you are') + '</span><h2 class="section-gap">' + (finished ? 'Good work showing up today.' : selected.length + (legacy ? ' saved questions from your earlier set.' : ' AMC 10 questions, selected for you.')) + '</h2><p class="muted">' + h(finished ? 'Review today’s answers and write down one idea to remember. A new set will be ready on the next day you open the studio.' : plan.summary || 'A mix of new questions and spaced review, with attention to topics that need more practice.') + '</p><div class="topic-chips">' + counts.map(x => '<span class="pill">' + h(x.topic) + ' · ' + x.count + '</span>').join('') + '</div><div class="button-row">' + (finished ? '<a class="button primary" href="#review/' + encodeURIComponent(finished.id) + '">Review today’s practice</a><a class="button" href="#library">Choose more AMC 10 practice</a>' : '<button class="button primary" data-action="start-daily"' + (!selected.length ? ' disabled' : '') + '>Begin today’s practice</button>') + '</div><p class="muted small section-gap">Daily practice is untimed. Your answers are saved as you go, and feedback appears when you finish.</p></section><section class="card"><h2>How your practice adapts</h2><ul class="list-clean rules"><li><span class="check">✓</span><span><strong>Focus:</strong> More attention to topics with weaker recent results.</span></li><li><span class="check">✓</span><span><strong>Review:</strong> Revisit missed questions after a gap, then space out successful reviews.</span></li><li><span class="check">✓</span><span><strong>Explore:</strong> Include fresh questions so practice keeps moving forward.</span></li><li><span class="check">✓</span><span><strong>Stretch:</strong> A small challenge enters the set when your recent topic results show readiness.</span></li></ul><div class="hint section-gap">New daily sets use AMC 10 only. A started set stays fixed; later days use your latest results. The AMC 8 papers stay together as full tests.</div></section></div><section class="card section-gap"><div class="card-header"><div><h2>Inside today’s set</h2><p class="muted small">' + (legacy ? 'Your previously saved daily set' : 'Selected AMC 10 questions · AMC 8 papers stay complete') + '</p></div><span class="pill">' + selected.length + ' questions</span></div><div class="table-wrap"><table><thead><tr><th>Question</th><th>Topic</th><th>Why it is included</th></tr></thead><tbody>' + selected.map(q => '<tr><td class="table-primary">' + h(qLabel(q)) + '</td><td>' + h(q.topic) + '</td><td class="muted small">' + h(plan.reasons && plan.reasons[q.id] || 'New practice') + '</td></tr>').join('') + '</tbody></table></div></section>';
+    const savedOutsideTarget = !legacy && selected.some(q => !E.questionInPracticeTarget(q, currentPracticeTarget()));
+    const content = heading('Today’s practice', displayDate(localDay(), true) + ' · A set chosen from your own results.') + practiceTargetNotice() + (savedOutsideTarget ? '<div class="notice"><p>This started set keeps its original questions. Your current target applies to new practice sets.</p></div>' : '') + (legacy ? '<div class="notice"><p>Your saved set from the earlier version is kept intact. New daily sets use AMC 10 practice questions.</p></div>' : '') + (!stats.placementComplete ? '<div class="notice"><p><strong>A placement test helps personalize this set.</strong> You can also start gently with today’s practice.</p><a class="button small" href="#placement">Placement test</a></div>' : '') + '<div class="grid-2"><section class="card"><span class="pill ' + (finished ? 'green' : 'blue') + '">' + (finished ? 'Today’s set completed' : 'Ready when you are') + '</span><h2 class="section-gap">' + (finished ? 'Good work showing up today.' : selected.length + (legacy ? ' saved questions from your earlier set.' : ' AMC 10 questions, selected for you.')) + '</h2><p class="muted">' + h(finished ? 'Review today’s answers and write down one idea to remember. A new set will be ready on the next day you open the studio.' : plan.summary || 'A mix of new questions and spaced review, with attention to topics that need more practice.') + '</p><div class="topic-chips">' + counts.map(x => '<span class="pill">' + h(x.topic) + ' · ' + x.count + '</span>').join('') + '</div><div class="button-row">' + (finished ? '<a class="button primary" href="#review/' + encodeURIComponent(finished.id) + '">Review today’s practice</a><a class="button" href="#library">Choose more AMC 10 practice</a>' : '<button class="button primary" data-action="start-daily"' + (!selected.length ? ' disabled' : '') + '>Begin today’s practice</button>') + '</div><p class="muted small section-gap">Daily practice is untimed. Your answers are saved as you go, and feedback appears when you finish.</p></section><section class="card"><h2>How your practice adapts</h2><ul class="list-clean rules"><li><span class="check">✓</span><span><strong>Focus:</strong> More attention to topics with weaker recent results.</span></li><li><span class="check">✓</span><span><strong>Review:</strong> Revisit missed questions after a gap, then space out successful reviews.</span></li><li><span class="check">✓</span><span><strong>Explore:</strong> Include fresh questions so practice keeps moving forward.</span></li><li><span class="check">✓</span><span><strong>Stretch:</strong> In the AMC 8 #20–25 target, an occasional #16–18 challenge enters the set when your recent topic results show readiness.</span></li></ul><div class="hint section-gap">New daily sets stay within your chosen AMC 10 range. Automatic mode adjusts the target as your results improve. A started set stays fixed; later days use your latest results. The AMC 8 papers stay together as full tests.</div></section></div><section class="card section-gap"><div class="card-header"><div><h2>Inside today’s set</h2><p class="muted small">' + (legacy ? 'Your previously saved daily set' : 'Selected AMC 10 questions · AMC 8 papers stay complete') + '</p></div><span class="pill">' + selected.length + ' questions</span></div><div class="table-wrap"><table><thead><tr><th>Question</th><th>Topic</th><th>Why it is included</th></tr></thead><tbody>' + selected.map(q => '<tr><td class="table-primary">' + h(qLabel(q)) + '</td><td>' + h(q.topic) + '</td><td class="muted small">' + h(plan.reasons && plan.reasons[q.id] || 'New practice') + '</td></tr>').join('') + '</tbody></table></div></section>';
     shell(content, 'daily');
   }
   function latestByQuestion() {
@@ -521,25 +550,33 @@
     document.getElementById('full-year').addEventListener('change', event => { document.getElementById('paper-resources').innerHTML = paperResourceLinks(Number(event.target.value)); });
   }
   function practiceStartCards() {
-    const coreCount = amc10Bank.filter(q => tierOf(q) === 'core').length;
-    const stretchCount = amc10Bank.filter(q => tierOf(q) === 'stretch').length;
-    return '<div class="grid-2 practice-start-grid"><section class="card"><span class="pill blue">Build your problem-solving toolkit</span><h2 class="section-gap">AMC 10 practice</h2><p class="muted small">Start with selected #10–15 problems. Choose bridge problems around #8–9 when you want a gentler entry.</p><div class="practice-controls"><label class="field">Level<select id="practice-tier"><option value="core">Core · #10–15</option><option value="bridge">Bridge · #8–9</option></select></label><label class="field">Set size<select id="practice-count"><option value="5">5 questions</option><option value="10" selected>10 questions</option><option value="15">15 questions</option></select></label><label class="field practice-topic">Topic<select id="practice-topic">' + practiceOptions('') + '</select></label></div><div class="button-row"><button class="button primary" data-action="start-practice-set"' + (!coreCount ? ' disabled' : '') + '>Start practice set</button><span class="muted small">Untimed · feedback at the end</span></div></section><section class="card stretch-card"><span class="pill purple">A little further</span><h2 class="section-gap">Stretch practice</h2><p class="muted small">Try selected #16–18 problems. Leave time to experiment, draw a diagram, or organize cases before looking at a solution.</p><div class="practice-controls"><label class="field">Set size<select id="stretch-count"><option value="3" selected>3 questions</option><option value="5">5 questions</option><option value="8">8 questions</option></select></label><label class="field practice-topic">Topic<select id="stretch-topic">' + practiceOptions('') + '</select></label></div><div class="button-row"><button class="button primary" data-action="start-stretch-set"' + (!stretchCount ? ' disabled' : '') + '>Start stretch practice</button><button class="button ghost" data-action="browse-stretch">Browse stretch questions</button></div></section></div>';
+    const target = currentPracticeTarget();
+    const allowed = eligiblePracticeQuestions(target);
+    const regular = allowed.filter(q => tierOf(q) !== 'stretch');
+    const stretchCount = allowed.filter(q => tierOf(q) === 'stretch').length;
+    const levels = availablePracticeTiers(regular);
+    const regularCard = '<section class="card"><span class="pill blue">Build your problem-solving toolkit</span><h2 class="section-gap">Practice your target range</h2><p class="muted small">Choose a topic or try a mix from ' + h(practiceRangeText(target)) + '. Your selected target keeps this set at the level you chose.</p><div class="practice-controls"><label class="field">Level<select id="practice-tier"><option value="all">All levels in my target</option>' + levels.map(tier => '<option value="' + tier + '">' + h(targetTierLabel(tier, regular)) + '</option>').join('') + '</select></label><label class="field">Set size<select id="practice-count"><option value="5">5 questions</option><option value="10" selected>10 questions</option><option value="15">15 questions</option></select></label><label class="field practice-topic">Topic<select id="practice-topic">' + practiceOptions('') + '</select></label></div><div class="button-row"><button class="button primary" data-action="start-practice-set"' + (!regular.length ? ' disabled' : '') + '>Start practice set</button><span class="muted small">Untimed · feedback at the end</span></div>' + (stretchCount ? '<p class="muted small section-gap">This set uses #10–15. Choose stretch practice for #16–18.</p>' : '') + '</section>';
+    const stretchCard = stretchCount ? '<section class="card stretch-card"><span class="pill purple">A little further</span><h2 class="section-gap">Stretch practice</h2><p class="muted small">Try #16–18 problems within your target. Leave time to experiment, draw a diagram, or organize cases before looking at a solution.</p><div class="practice-controls"><label class="field">Set size<select id="stretch-count"><option value="3" selected>3 questions</option><option value="5">5 questions</option><option value="8">8 questions</option></select></label><label class="field practice-topic">Topic<select id="stretch-topic">' + practiceOptions('') + '</select></label></div><div class="button-row"><button class="button primary" data-action="start-stretch-set">Start stretch practice</button><button class="button ghost" data-action="browse-stretch">Browse stretch questions</button></div></section>' : '<section class="card stretch-card"><span class="pill purple">For another day</span><h2 class="section-gap">Stretch practice</h2><p class="muted small">AMC 10 #16–18 belongs to the AMC 8 #20–25 target. Your current range focuses on the foundations and reasoning you are working on now.</p><p class="muted small">You can choose a different target in Settings whenever you are ready.</p><div class="button-row"><button class="button" data-action="start-stretch-set" disabled>Outside my current target</button><a class="button ghost" href="#settings">View target settings</a></div></section>';
+    return '<div class="grid-2 practice-start-grid">' + regularCard + stretchCard + '</div>';
   }
   function renderLibrary() {
     const seen = latestByQuestion();
     const f = ui.filters;
+    const allowed = eligiblePracticeQuestions(currentPracticeTarget());
+    const availableTiers = availablePracticeTiers(allowed);
+    if (f.tier && !availableTiers.includes(f.tier)) f.tier = '';
     const search = f.search.trim().toLowerCase();
-    const filtered = amc10Bank.filter(q => (!f.year || String(q.year) === f.year) && (!f.topic || q.topic === f.topic) && (!f.tier || tierOf(q) === f.tier) && (!f.status || (f.status === 'unseen' ? !seen.has(q.id) : f.status === 'review' ? seen.has(q.id) && !seen.get(q.id).correct : seen.has(q.id) && seen.get(q.id).correct)) && (!search || (qLabel(q) + ' ' + q.topic + ' ' + (q.tags || []).join(' ')).toLowerCase().includes(search))).sort((a, b) => b.year - a.year || String(a.exam).localeCompare(String(b.exam)) || a.number - b.number);
+    const filtered = allowed.filter(q => (!f.year || String(q.year) === f.year) && (!f.topic || q.topic === f.topic) && (!f.tier || tierOf(q) === f.tier) && (!f.status || (f.status === 'unseen' ? !seen.has(q.id) : f.status === 'review' ? seen.has(q.id) && !seen.get(q.id).correct : seen.has(q.id) && seen.get(q.id).correct)) && (!search || (qLabel(q) + ' ' + q.topic + ' ' + (q.tags || []).join(' ')).toLowerCase().includes(search))).sort((a, b) => b.year - a.year || String(a.exam).localeCompare(String(b.exam)) || a.number - b.number);
     const pageSize = 24;
     const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
     ui.libraryPage = Math.min(pages, Math.max(1, ui.libraryPage));
     const shown = filtered.slice((ui.libraryPage - 1) * pageSize, ui.libraryPage * pageSize);
-    const content = heading('AMC 10 practice & stretch', amc10Bank.length + ' selected problems for building the reasoning used in harder AMC 8 questions.') + practiceStartCards() + '<section class="card section-gap" id="practice-browser"><div class="card-header"><div><h2>Choose an individual practice problem</h2><p class="muted small">Each item keeps its original contest, form, and question number.</p></div><a class="button ghost small" href="#papers">AMC 8 full tests</a></div><div class="filters"><label class="field">Search<input id="library-search" aria-label="Search" placeholder="Year, topic, or problem number" value="' + h(f.search) + '" autocomplete="off"></label><label class="field">Year<select id="library-year" aria-label="Year"><option value="">All years</option>' + practiceYears.map(y => '<option value="' + y + '"' + (f.year === String(y) ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label><label class="field">Topic<select id="library-topic" aria-label="Topic">' + practiceOptions(f.topic) + '</select></label><label class="field">Practice level<select id="library-tier" aria-label="Practice level"><option value="">All levels</option>' + ['bridge', 'core', 'stretch'].map(tier => '<option value="' + tier + '"' + (f.tier === tier ? ' selected' : '') + '>' + tierNames[tier] + ' · ' + tierRanges[tier] + '</option>').join('') + '</select></label><label class="field">Progress<select id="library-status" aria-label="Progress"><option value="">All questions</option><option value="unseen"' + (f.status === 'unseen' ? ' selected' : '') + '>Not attempted</option><option value="review"' + (f.status === 'review' ? ' selected' : '') + '>Needs review</option><option value="correct"' + (f.status === 'correct' ? ' selected' : '') + '>Last answer correct</option></select></label></div><div class="library-toolbar"><span><strong>' + filtered.length + '</strong> matching questions · ' + (filtered.length ? ((ui.libraryPage - 1) * pageSize + 1) + '–' + Math.min(ui.libraryPage * pageSize, filtered.length) : '0') + ' shown</span><span>Selected AMC 10 A &amp; B problems</span></div><div class="library-grid">' + shown.map(q => {
+    const content = heading('AMC 10 practice & stretch', amc10Bank.length + ' original questions · AMC 10 #1–18 from every included paper.') + practiceTargetNotice() + practiceStartCards() + '<section class="card section-gap" id="practice-browser"><div class="card-header"><div><h2>Choose an individual practice problem</h2><p class="muted small">Showing only your target range. Each item keeps its original contest, form, and question number.</p></div><a class="button ghost small" href="#papers">AMC 8 full tests</a></div><div class="filters"><label class="field">Search<input id="library-search" aria-label="Search" placeholder="Year, topic, or problem number" value="' + h(f.search) + '" autocomplete="off"></label><label class="field">Year<select id="library-year" aria-label="Year"><option value="">All years</option>' + practiceYears.map(y => '<option value="' + y + '"' + (f.year === String(y) ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label><label class="field">Topic<select id="library-topic" aria-label="Topic">' + practiceOptions(f.topic) + '</select></label><label class="field">Practice level<select id="library-tier" aria-label="Practice level"><option value="">All levels</option>' + availableTiers.map(tier => '<option value="' + tier + '"' + (f.tier === tier ? ' selected' : '') + '>' + h(targetTierLabel(tier, allowed)) + '</option>').join('') + '</select></label><label class="field">Progress<select id="library-status" aria-label="Progress"><option value="">All questions</option><option value="unseen"' + (f.status === 'unseen' ? ' selected' : '') + '>Not attempted</option><option value="review"' + (f.status === 'review' ? ' selected' : '') + '>Needs review</option><option value="correct"' + (f.status === 'correct' ? ' selected' : '') + '>Last answer correct</option></select></label></div><div class="library-toolbar"><span><strong>' + filtered.length + '</strong> matching questions · ' + (filtered.length ? ((ui.libraryPage - 1) * pageSize + 1) + '–' + Math.min(ui.libraryPage * pageSize, filtered.length) : '0') + ' shown</span><span>AMC 10 A &amp; B · Your target range</span></div><div class="library-grid">' + shown.map(q => {
       const previous = seen.get(q.id);
       const status = !previous ? '<span class="pill">New</span>' : previous.correct ? '<span class="pill green">Correct</span>' : '<span class="pill amber">Review</span>';
       const tier = tierOf(q);
       return '<article class="problem-card"><div class="problem-top"><span class="problem-title">' + h(qLabel(q)) + '</span>' + status + '</div><div class="problem-meta"><span class="pill blue">' + h(q.topic) + '</span><span class="pill ' + (tier === 'stretch' ? 'purple' : '') + '">' + h(tierNames[tier]) + '</span></div><p>' + h((q.tags || []).slice(0, 3).join(' · ') || tierNames[tier]) + '</p><button class="button small" data-action="practice-question" data-id="' + h(q.id) + '">' + (tier === 'stretch' ? 'Try stretch question' : 'Practice question') + '</button></article>';
-    }).join('') + '</div>' + (!shown.length ? empty('No questions match these filters', 'Try a different year or clear a filter.') : '') + '<div class="pagination"><button class="button small" data-action="library-prev"' + (ui.libraryPage === 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + ui.libraryPage + ' of ' + pages + '</span><button class="button small" data-action="library-next"' + (ui.libraryPage === pages ? ' disabled' : '') + '>Next</button></div></section><div class="hint section-gap">Bridge, core, and stretch are practice guides based on original question position and topic selection. They are not official difficulty ratings or an exact conversion between AMC 8 and AMC 10. Questions and diagrams are displayed from the source PDFs.</div>';
+    }).join('') + '</div>' + (!shown.length ? empty('No questions match these filters', 'Try a different year or clear a filter.') : '') + '<div class="pagination"><button class="button small" data-action="library-prev"' + (ui.libraryPage === 1 ? ' disabled' : '') + '>Previous</button><span>Page ' + ui.libraryPage + ' of ' + pages + '</span><button class="button small" data-action="library-next"' + (ui.libraryPage === pages ? ' disabled' : '') + '>Next</button></div></section><div class="hint section-gap">AMC 8 target ranges are approximate practice guides, not an official or exact conversion between contests. A question may feel easier or harder depending on its topic. Change your target in Settings to explore another range. Questions and diagrams are displayed from the source PDFs.</div>';
     shell(content, 'library');
     bindLibraryFilters();
   }
@@ -568,11 +605,14 @@
     const practiceSessions = history.filter(s => s.questionIds.length && s.questionIds.every(id => E.isAmc10(byId.get(id))));
     const earlierSessions = history.filter(s => !fullPapers.includes(s) && !practiceSessions.includes(s));
     const bestPaper = fullPapers.length ? Math.max(...fullPapers.map(s => E.scoreSession(bank, s).correct)) + ' / 25' : '—';
-    const content = heading('Your progress, in perspective', 'Track full AMC 8 tests and AMC 10 practice separately.', '<button class="button" data-action="export">' + icon('download') + 'Export progress</button>') + '<div class="stat-grid">' + stat('AMC 10 questions attempted', practice.uniqueAttempted, 'Out of ' + amc10Bank.length + ' practice questions') + stat('AMC 10 first-attempt accuracy', practice.uniqueAttempted ? percent(practice.firstAttemptAccuracy) : '—', 'One first attempt per practice question') + stat('Full AMC 8 tests completed', fullPapers.length, '25 questions in original order') + stat('Best full AMC 8 result', bestPaper, stats.studyDays + ' study days across all work') + '</div>' + learningMetrics(stats, 'Answer confidence & time') + '<div class="grid-2 section-gap"><section class="card"><h2>AMC 10: first attempts by topic</h2><p class="muted small">Fresh attempts in the selected practice bank</p>' + topicBars(practice.topicStats, 'firstAttemptAccuracy') + '<div class="hint section-gap">Repeated correct answers do not raise this measure. A small sample is only a starting signal.</div></section><section class="card"><h2>AMC 10: latest answers by topic</h2><p class="muted small">See how practice and review are helping</p>' + topicBars(practice.topicStats, 'currentAccuracy') + '<div class="hint section-gap">Practice scores count correct answers in the selected set. They are not official AMC 10 contest scores or predictions of an AMC 8 result.</div></section></div><section class="card section-gap"><div class="card-header"><div><h2>Full AMC 8 results</h2><p class="muted small">Complete papers and placement · scored out of 25</p></div><a class="button ghost small" href="#papers">Choose a full paper</a></div>' + (fullPapers.length ? recentTable(fullPapers) : empty('Your first full-paper result will appear here', 'Take the complete 2024 paper for placement, or choose another year.', '<a class="button subtle" href="#placement">View placement test</a>')) + '</section><section class="card section-gap"><div class="card-header"><div><h2>AMC 10 practice history</h2><p class="muted small">Daily sets, core practice, bridge questions, and stretch</p></div><span class="pill">' + practiceSessions.length + ' sessions</span></div>' + (practiceSessions.length ? recentTable(practiceSessions) : empty('Ready for your first practice set', 'Work through a core set or open today’s adaptive practice.', '<a class="button subtle" href="#daily">Daily practice</a>')) + '</section>' + (earlierSessions.length ? '<section class="card section-gap"><div class="card-header"><div><h2>Earlier study history</h2><p class="muted small">Previous mixed placement and individual AMC 8 practice remain available for review.</p></div></div>' + recentTable(earlierSessions) + '</section>' : '');
+    const content = heading('Your progress, in perspective', 'Track full AMC 8 tests and AMC 10 practice separately.', '<button class="button" data-action="export">' + icon('download') + 'Export progress</button>') + '<div class="stat-grid">' + stat('AMC 10 questions attempted', practice.uniqueAttempted, 'Out of ' + amc10Bank.length + ' practice questions') + stat('AMC 10 first-attempt accuracy', practice.uniqueAttempted ? percent(practice.firstAttemptAccuracy) : '—', 'One first attempt per practice question') + stat('Full AMC 8 tests completed', fullPapers.length, '25 questions in original order') + stat('Best full AMC 8 result', bestPaper, stats.studyDays + ' study days across all work') + '</div>' + learningMetrics(stats, 'Answer confidence & time') + '<div class="grid-2 section-gap"><section class="card"><h2>AMC 10: first attempts by topic</h2><p class="muted small">Fresh attempts in the selected practice bank</p>' + topicBars(practice.topicStats, 'firstAttemptAccuracy') + '<div class="hint section-gap">Repeated correct answers do not raise this measure. A small sample is only a starting signal.</div></section><section class="card"><h2>AMC 10: latest answers by topic</h2><p class="muted small">See how practice and review are helping</p>' + topicBars(practice.topicStats, 'currentAccuracy') + '<div class="hint section-gap">Practice scores count correct answers in the selected set. They are not official AMC 10 contest scores or predictions of an AMC 8 result.</div></section></div><section class="card section-gap"><div class="card-header"><div><h2>Full AMC 8 results</h2><p class="muted small">Complete papers and placement · scored out of 25</p></div><a class="button ghost small" href="#papers">Choose a full paper</a></div>' + (fullPapers.length ? recentTable(fullPapers) : empty('Your first full-paper result will appear here', 'Take the complete 2024 paper for placement, or choose another year.', '<a class="button subtle" href="#placement">View placement test</a>')) + '</section><section class="card section-gap"><div class="card-header"><div><h2>AMC 10 practice history</h2><p class="muted small">Daily sets, foundation, bridge, core practice, and stretch</p></div><span class="pill">' + practiceSessions.length + ' sessions</span></div>' + (practiceSessions.length ? recentTable(practiceSessions) : empty('Ready for your first practice set', 'Work through a set in your target range or open today’s adaptive practice.', '<a class="button subtle" href="#daily">Daily practice</a>')) + '</section>' + (earlierSessions.length ? '<section class="card section-gap"><div class="card-header"><div><h2>Earlier study history</h2><p class="muted small">Previous mixed placement and individual AMC 8 practice remain available for review.</p></div></div>' + recentTable(earlierSessions) + '</section>' : '');
     shell(content, 'progress');
   }
   function renderSettings() {
-    const content = heading('Make this space yours', 'Set the plan, keep a backup, and prepare the source papers for offline practice.') + '<div class="grid-2"><section class="card"><h2>Your study plan</h2><form id="settings-form" class="form-grid section-gap"><label class="field">Learner’s name<input name="name" value="' + h(state.profile.name) + '" maxlength="80" required></label><div class="field-row"><label class="field">Contest date<input name="contestDate" type="date" value="' + h(state.profile.contestDate) + '" required><span class="help">Official 2027 window: January 21–27. Choose Albert’s actual date.</span></label><label class="field">Daily question count<select name="dailyCount">' + [5, 8, 10, 12, 15, 20, 25].map(n => '<option value="' + n + '"' + (state.profile.dailyCount === n ? ' selected' : '') + '>' + n + ' questions</option>').join('') + '</select><span class="help">A started daily set stays unchanged.</span></label></div><label class="checkbox"><input type="checkbox" name="reserveRecent"' + (state.profile.reserveRecent ? ' checked' : '') + '><span>Remind me to save the 2025 and 2026 full AMC 8 papers for the final week.</span></label><div><button type="submit" class="button primary">Save study plan</button></div></form></section><section class="card"><h2>Back up your progress</h2><p class="muted small">Scores, answers, guess marks, question times, notes, and the active session are stored in this browser. Connect private GitHub sync below to share progress across devices. Export a backup before clearing browser data.</p><div class="button-row"><button class="button primary" data-action="export">' + icon('download') + 'Export backup</button><label class="button inline-file">Import backup<input type="file" id="import-backup" accept="application/json,.json" aria-label="Import progress backup"></label></div><p id="import-status" class="status-line" role="status"></p><div class="divider"></div><h3>Start a fresh study history</h3><p class="muted small">This clears the progress saved in this browser. Download a backup first if you want to keep it.</p><button class="button danger small" data-action="reset-progress">Reset local progress</button></section></div><section class="card section-gap"><div class="card-header"><div><h2>Source papers & offline practice</h2><p class="muted small">The app displays genuine source-PDF questions, including their original diagrams.</p></div><span class="pill blue" id="cache-count">Checking saved papers…</span></div><p class="muted small">An internet connection is needed the first time a paper is opened. The viewer then saves that paper in this browser for offline use. You can preload all ' + papers.length + ' AMC 8 and AMC 10 source papers now, or import the matching printable PDFs downloaded from the source archive.</p><div class="cache-list" id="cache-years">' + papers.map(p => '<span class="cache-year" data-cache-paper="' + h(p.paperId) + '">' + h(p.label) + '</span>').join('') + '</div><div class="button-row"><button class="button primary" data-action="cache-all"' + (cacheBusy ? ' disabled' : '') + '>' + icon('download') + 'Save all papers offline</button><label class="button inline-file">Import source PDFs<input type="file" id="import-pdfs" multiple accept="application/pdf,.pdf" aria-label="Import matching source PDFs"></label><button class="button ghost" data-action="clear-cache">Clear downloaded papers</button></div><p id="cache-status" class="status-line" role="status">' + (cacheBusy ? 'Saving papers…' : '') + '</p><div class="hint section-gap">The source archive is <a href="https://live.poshenloh.com/past-contests/amc8" target="_blank" rel="noopener noreferrer">LIVE by Po-Shen Loh</a>. This personal study tool is independent of MAA and LIVE. Your backup contains progress; downloaded papers remain in this browser’s separate offline cache.</div></section>';
+    const target = currentPracticeTarget();
+    const targetOptions = '<option value="auto"' + ((state.profile.practiceTarget || 'auto') === 'auto' ? ' selected' : '') + '>Automatic · recommended for me</option>' + E.PRACTICE_TARGETS.map(item => '<option value="' + item.id + '"' + (state.profile.practiceTarget === item.id ? ' selected' : '') + '>' + h(item.label) + '</option>').join('');
+    const targetControl = '<div class="practice-target-settings"><label class="field" for="practice-target">Target AMC 8 problem range<select name="practiceTarget" id="practice-target">' + targetOptions + '</select></label><div id="practice-target-preview" aria-live="polite">' + practiceTargetDetails(target) + '</div><p class="help">These ranges are approximate guides. Automatic starts from your placement and adjusts with practice. Your own choice stays fixed until you change it. Changes apply to new sets; an unfinished set keeps its questions.</p></div>';
+    const content = heading('Make this space yours', 'Set the plan, keep a backup, and prepare the source papers for offline practice.') + '<div class="grid-2"><section class="card"><h2>Your study plan</h2><form id="settings-form" class="form-grid section-gap"><label class="field">Learner’s name<input name="name" value="' + h(state.profile.name) + '" maxlength="80" required></label><div class="field-row"><label class="field">Contest date<input name="contestDate" type="date" value="' + h(state.profile.contestDate) + '" required><span class="help">Official 2027 window: January 21–27. Choose Albert’s actual date.</span></label><label class="field">Daily question count<select name="dailyCount">' + [5, 8, 10, 12, 15, 20, 25].map(n => '<option value="' + n + '"' + (state.profile.dailyCount === n ? ' selected' : '') + '>' + n + ' questions</option>').join('') + '</select><span class="help">A started daily set stays unchanged.</span></label></div>' + targetControl + '<label class="checkbox"><input type="checkbox" name="reserveRecent"' + (state.profile.reserveRecent ? ' checked' : '') + '><span>Remind me to save the 2025 and 2026 full AMC 8 papers for the final week.</span></label><div><button type="submit" class="button primary">Save study plan</button></div></form></section><section class="card"><h2>Back up your progress</h2><p class="muted small">Scores, answers, guess marks, question times, notes, and the active session are stored in this browser. Connect private GitHub sync below to share progress across devices. Export a backup before clearing browser data.</p><div class="button-row"><button class="button primary" data-action="export">' + icon('download') + 'Export backup</button><label class="button inline-file">Import backup<input type="file" id="import-backup" accept="application/json,.json" aria-label="Import progress backup"></label></div><p id="import-status" class="status-line" role="status"></p><div class="divider"></div><h3>Start a fresh study history</h3><p class="muted small">This clears the progress saved in this browser. Download a backup first if you want to keep it.</p><button class="button danger small" data-action="reset-progress">Reset local progress</button></section></div><section class="card section-gap"><div class="card-header"><div><h2>Source papers & offline practice</h2><p class="muted small">The app displays genuine source-PDF questions, including their original diagrams.</p></div><span class="pill blue" id="cache-count">Checking saved papers…</span></div><p class="muted small">An internet connection is needed the first time a paper is opened. The viewer then saves that paper in this browser for offline use. You can preload all ' + papers.length + ' AMC 8 and AMC 10 source papers now, or import the matching printable PDFs downloaded from the source archive.</p><div class="cache-list" id="cache-years">' + papers.map(p => '<span class="cache-year" data-cache-paper="' + h(p.paperId) + '">' + h(p.label) + '</span>').join('') + '</div><div class="button-row"><button class="button primary" data-action="cache-all"' + (cacheBusy ? ' disabled' : '') + '>' + icon('download') + 'Save all papers offline</button><label class="button inline-file">Import source PDFs<input type="file" id="import-pdfs" multiple accept="application/pdf,.pdf" aria-label="Import matching source PDFs"></label><button class="button ghost" data-action="clear-cache">Clear downloaded papers</button></div><p id="cache-status" class="status-line" role="status">' + (cacheBusy ? 'Saving papers…' : '') + '</p><div class="hint section-gap">The source archive is <a href="https://live.poshenloh.com/past-contests/amc8" target="_blank" rel="noopener noreferrer">LIVE by Po-Shen Loh</a>. This personal study tool is independent of MAA and LIVE. Your backup contains progress; downloaded papers remain in this browser’s separate offline cache.</div></section>';
     shell(content + syncSettingsCard(), 'settings');
     const syncForm = document.getElementById('github-sync-form');
     if (syncForm) syncForm.addEventListener('submit', connectSync);
@@ -580,17 +620,27 @@
       event.preventDefault();
       if (studyBlocked()) return toast('Resolve the progress notice before making changes.');
       const form = new FormData(event.target);
-      const profile = { name: String(form.get('name') || '').trim(), contestDate: String(form.get('contestDate')), dailyCount: Number(form.get('dailyCount')), reserveRecent: form.get('reserveRecent') === 'on' };
-      const next = { ...state, profile };
+      const profile = { name: String(form.get('name') || '').trim(), contestDate: String(form.get('contestDate')), dailyCount: Number(form.get('dailyCount')), practiceTarget: String(form.get('practiceTarget') || 'auto'), reserveRecent: form.get('reserveRecent') === 'on' };
+      const planChanged = profile.practiceTarget !== (state.profile.practiceTarget || 'auto') || profile.dailyCount !== state.profile.dailyCount;
+      const startedDates = new Set([state.activeSession].concat(state.sessions).filter(s => s && s.kind === 'daily').map(s => s.date));
+      const dailyPlans = planChanged ? Object.fromEntries(Object.entries(state.dailyPlans || {}).filter(([date]) => startedDates.has(date))) : state.dailyPlans;
+      const next = { ...state, profile, dailyPlans };
       const valid = E.validateImport(next, bank);
       if (!valid.ok) return toast(valid.errors.join(' '));
-      pauseQuestionTime();
+      pauseSession(false);
       readyQuestion = null;
       questionRenderToken++;
+      stateGeneration++;
       state = valid.state;
-      saveState();
+      preparePausedSession(state.activeSession);
+      if (planChanged) { ui.filters.tier = ''; ui.libraryPage = 1; }
+      if (!saveState()) return renderSettings();
       renderSettings();
       toast('Your study plan has been saved.');
+    });
+    document.getElementById('practice-target').addEventListener('change', event => {
+      const previewState = { ...state, profile: { ...state.profile, practiceTarget: event.target.value } };
+      document.getElementById('practice-target-preview').innerHTML = practiceTargetDetails(E.resolvePracticeTarget(bank, previewState));
     });
     document.getElementById('import-backup').addEventListener('change', importBackup);
     if (studyBlocked()) {
@@ -607,7 +657,7 @@
     const active = element.id === 'active-question';
     const token = active ? ++questionRenderToken : 0;
     const sessionId = active && state.activeSession ? state.activeSession.id : null;
-    if (active) { pauseQuestionTime(); readyQuestion = null; questionLoadFailed = false; updateQuestionTimer('Loading question…'); }
+    if (active) { stopTimers(); readyQuestion = null; questionLoadFailed = false; updateQuestionTimer('Loading question…'); }
     element.innerHTML = '<div class="viewer-loading"><span class="loading-spinner" aria-hidden="true"></span>Loading the original question…</div>';
     try {
       if (!window.AMC8Viewer || typeof window.AMC8Viewer.render !== 'function') throw new Error('The PDF viewer is not available.');
@@ -627,7 +677,7 @@
   }
   function canTrackQuestion() {
     const s = state.activeSession;
-    return !!(!studyBlocked() && !syncForegroundPending && s && readyQuestion && readyQuestion.sessionId === s.id && readyQuestion.id === s.questionIds[s.currentIndex || 0] && readyQuestion.element.isConnected && route().name === 'session' && !document.hidden && pageIsActive && !submissionConfirmationOpen && !document.querySelector('dialog[open]'));
+    return !!(!studyBlocked() && !syncForegroundPending && s && !s.paused && readyQuestion && readyQuestion.sessionId === s.id && readyQuestion.id === s.questionIds[s.currentIndex || 0] && readyQuestion.element.isConnected && route().name === 'session' && !document.hidden && pageIsActive && !submissionConfirmationOpen && !document.querySelector('dialog[open]'));
   }
   function updateQuestionTimer(status) {
     const s = state.activeSession;
@@ -639,18 +689,61 @@
     if (caption) caption.textContent = status || (questionTimer.isRunning(s, id) ? 'Active time · includes revisits' : readyQuestion ? 'Paused' : questionLoadFailed ? 'Paused · question unavailable' : 'Loading question…');
   }
   function pauseQuestionTime() { questionTimer.stop(); updateQuestionTimer('Paused'); }
+  function sessionTime(s) { return s.timed ? sessionTimer.remaining(s) : sessionTimer.seconds(s); }
+  function updateSessionTimer() {
+    const s = state.activeSession;
+    if (!s) return;
+    const time = sessionTime(s);
+    const timer = document.getElementById('session-timer');
+    if (timer) { timer.textContent = duration(s.timed ? Math.ceil(time) : time); timer.classList.toggle('urgent', s.timed && time <= 300); }
+    const status = document.getElementById('session-timer-status');
+    if (status) status.textContent = s.paused ? 'Paused · all timers stopped' : sessionTimer.isRunning(s) ? 'Active study time' : 'Paused while the question loads';
+  }
+  function stopTimers() {
+    pauseQuestionTime();
+    sessionTimer.stop();
+    updateSessionTimer();
+  }
+  function preparePausedSession(session) {
+    if (!session) return;
+    T.prepareSessionClock(session);
+    session.paused = true;
+    delete session.deadline;
+    delete session.lastTickAt;
+  }
+  function pauseSession(showPausedView = true) {
+    const s = state.activeSession;
+    stopTimers();
+    if (!s) return;
+    preparePausedSession(s);
+    updateSessionTimer();
+    if (!studyBlocked()) saveState();
+    if (showPausedView && route().name === 'session' && !studyBlocked()) renderSession();
+  }
+  function resumeSession() {
+    const s = state.activeSession;
+    if (!s || studyBlocked() || document.hidden || !pageIsActive) return;
+    T.prepareSessionClock(s);
+    if (s.timed && sessionTimer.remaining(s) <= 0) return submitSession(true);
+    s.paused = false;
+    if (!saveState()) { s.paused = true; return; }
+    go('session');
+  }
   function syncQuestionTime() {
-    if (canTrackQuestion()) questionTimer.start(state.activeSession, readyQuestion.id);
-    else questionTimer.stop();
+    if (canTrackQuestion()) {
+      if (sessionTimer.start(state.activeSession)) questionTimer.start(state.activeSession, readyQuestion.id);
+    } else stopTimers();
     updateQuestionTimer();
+    updateSessionTimer();
   }
   function trackQuestionTime() {
-    if (!canTrackQuestion()) questionTimer.stop();
-    else questionTimer.flush();
+    if (!canTrackQuestion()) stopTimers();
+    else { questionTimer.flush(); sessionTimer.flush(); }
     updateQuestionTimer();
+    updateSessionTimer();
   }
   function renderSession() {
-    pauseQuestionTime();
+    stopTimers();
     readyQuestion = null;
     questionRenderToken++;
     const s = state.activeSession;
@@ -658,6 +751,12 @@
     s.currentIndex = Math.max(0, Math.min(s.currentIndex || 0, s.questionIds.length - 1));
     const q = byId.get(s.questionIds[s.currentIndex]);
     if (!q) { toast('This question is not in the current bank. Restore a valid backup in Settings.'); return go('settings'); }
+    if (s.paused) {
+      const paused = heading(s.label, 'Take a break. Your answers and place are saved.') +
+        '<section class="card session-paused-card"><span class="pill blue">All timers stopped</span><h2>Session paused</h2><p>Continue whenever you are ready. Time spent here or on another page does not count toward your session.</p><div class="session-paused-summary"><div>' + (s.timed ? 'Time remaining' : 'Session study time') + '<strong id="session-timer">' + duration(s.timed ? Math.ceil(sessionTime(s)) : sessionTime(s)) + '</strong><span class="timer-status" id="session-timer-status">Paused · all timers stopped</span></div><div>Time on question ' + (s.currentIndex + 1) + '<strong id="question-timer">' + duration(questionTimer.seconds(s, q.id)) + '</strong><span id="question-timer-status">Paused</span></div></div><p class="small">Question ' + (s.currentIndex + 1) + ' of ' + s.questionIds.length + ' · ' + h(qLabel(q)) + '</p><div class="button-row"><button class="button primary" data-action="resume-session">Resume session</button><a class="button" href="#home">Return to home</a></div></section>';
+      shell(paused, 'session');
+      return;
+    }
     const answered = s.questionIds.filter(id => letters.includes(s.answers[id])).length;
     const flagged = (s.flags || []).includes(q.id);
     const guessed = guessValue(s, q.id);
@@ -667,11 +766,11 @@
       '<div id="active-question" class="question-viewer" aria-live="polite"></div><div class="choice-label" id="answer-label">Choose your answer</div><div class="choices" role="group" aria-labelledby="answer-label">' + letters.map(letter => '<button class="choice' + (s.answers[q.id] === letter ? ' selected' : '') + '" data-action="answer" data-letter="' + letter + '" aria-pressed="' + (s.answers[q.id] === letter) + '" aria-label="Answer ' + letter + '">' + letter + '</button>').join('') + '</div>' +
       '<div class="guess-row"><button class="button guess-toggle' + (guessed === true ? ' guessed' : '') + '" data-action="guess-question" aria-pressed="' + (guessed === true ? 'true' : guessed === false ? 'false' : 'mixed') + '" aria-describedby="guess-help"><span class="guess-symbol" aria-hidden="true">?</span><span>Guessed: ' + (guessed === true ? 'Yes' : guessed === false ? 'No' : 'Not recorded') + '</span></button><p id="guess-help">Did you guess? Tap to mark it. You can change this before finishing; your score stays the same.</p></div>' +
       '<div class="question-actions"><button class="button ghost small" data-action="clear-answer"' + (!s.answers[q.id] ? ' disabled' : '') + '>Clear answer</button><div class="button-row"><button class="button" data-action="previous-question"' + (!s.currentIndex ? ' disabled' : '') + '>Previous</button><button class="button primary" data-action="next-question"' + (s.currentIndex === s.questionIds.length - 1 ? ' disabled' : '') + '>Next question</button></div></div><div class="keyboard-note">Keyboard: A–E to choose an answer. Use the question grid to jump ahead or return.</div>' + sourceFooter(q) + '</section>' +
-      '<aside class="card compact test-sidebar"><div class="timer-block"><div class="timer-label">' + (s.timed ? 'Time remaining' : 'Session elapsed time') + '</div><div class="timer-number" id="session-timer">' + duration(s.timed ? (s.deadline - Date.now()) / 1000 : (Date.now() - Date.parse(s.startedAt)) / 1000) + '</div></div><h3>Your questions</h3><p class="muted small progress-caption" id="answer-count">' + answered + ' of ' + s.questionIds.length + ' answered</p><div class="question-grid" aria-label="Question navigation">' +
+      '<aside class="card compact test-sidebar"><div class="timer-block"><div class="timer-label">' + (s.timed ? 'Time remaining' : 'Session study time') + '</div><div class="timer-number" id="session-timer">' + duration(s.timed ? Math.ceil(sessionTime(s)) : sessionTime(s)) + '</div><div class="timer-status" id="session-timer-status">Paused while the question loads</div></div><div class="timer-controls"><button class="button full" data-action="pause-session">Pause</button></div><h3>Your questions</h3><p class="muted small progress-caption" id="answer-count">' + answered + ' of ' + s.questionIds.length + ' answered</p><div class="question-grid" aria-label="Question navigation">' +
       s.questionIds.map((id, i) => {
         const isGuessed = letters.includes(s.answers[id]) && guessValue(s, id) === true;
         return '<button class="question-dot' + (letters.includes(s.answers[id]) ? ' answered' : '') + (i === s.currentIndex ? ' current' : '') + ((s.flags || []).includes(id) ? ' flagged' : '') + (isGuessed ? ' guessed' : '') + '" data-action="jump-question" data-index="' + i + '" aria-label="Question ' + (i + 1) + (letters.includes(s.answers[id]) ? ', answered' : ', unanswered') + ((s.flags || []).includes(id) ? ', flagged' : '') + (isGuessed ? ', guessed' : '') + '"' + (i === s.currentIndex ? ' aria-current="step"' : '') + '>' + (i + 1) + '</button>';
-      }).join('') + '</div><div class="legend"><span><i></i>Answered</span><span><i class="flag-marker"></i>Flagged</span><span><i class="guess-marker">?</i>Guessed</span></div><button class="button primary full" data-action="submit-session">' + (s.timed ? 'Submit test' : 'Finish practice') + '</button><div class="session-exit"><a href="#home">Return to home</a><p class="small muted" style="margin-top:8px">' + (s.timed ? 'The 40-minute test timer keeps running. Question time pauses when you leave.' : 'Question time pauses when you leave. You can return and continue later.') + '</p></div></aside></div>';
+      }).join('') + '</div><div class="legend"><span><i></i>Answered</span><span><i class="flag-marker"></i>Flagged</span><span><i class="guess-marker">?</i>Guessed</span></div><button class="button primary full" data-action="submit-session">' + (s.timed ? 'Submit test' : 'Finish practice') + '</button><div class="session-exit"><a href="#home">Return to home</a><p class="small muted" style="margin-top:8px">All timers pause when you leave. Choose Continue or Resume when you are ready.</p></div></aside></div>';
     shell(content, 'session');
     showQuestion(q, document.getElementById('active-question'));
   }
@@ -712,7 +811,7 @@
     const filter = ui.reviewFilter;
     const results = score.questionResults.filter(item => filter === 'all' || (filter === 'guessed' ? item.guessed === true : filter === 'correct' ? item.correct : filter === 'unanswered' ? item.unanswered : !item.correct || item.guessed === true));
     const topicStats = score.topicBreakdown.map(t => ({ ...t, uniqueAttempted: t.total }));
-    const content = heading('Results & review', session.label + ' · ' + displayDate(session.submittedAt, true), '<a class="button" href="#daily">Daily practice</a>') + '<p class="hint">' + h(scoringNote) + '</p><div class="grid-2"><section class="card"><div class="score-hero"><div class="score-circle"><strong>' + score.correct + '</strong><span>out of ' + score.total + '</span></div><div><span class="pill green">Session completed</span><h2 style="margin-top:12px">' + (score.correct === score.total ? 'Every question correct.' : 'There is something to learn here.') + '</h2><p class="muted small">' + (score.correct === score.total ? 'Nice work. Explain one of the harder solutions in your own words before moving on.' : 'Begin with one missed question. Try a different approach, then compare with the worked solution.') + '</p></div></div><div class="score-details"><div><strong>' + score.correct + '</strong>Correct</div><div><strong>' + score.incorrect + '</strong>Incorrect</div><div><strong>' + score.unanswered + '</strong>Unanswered</div><div><strong>' + duration(session.durationSeconds) + '</strong>Session elapsed time</div></div></section><section class="card"><h2>This session by topic</h2><p class="muted small">A snapshot of this set of questions</p>' + topicBars(topicStats) + '</section></div>' + learningMetrics(score, 'How you answered') + '<section class="section-gap"><div class="card-header"><div><h2>Review your questions</h2><p class="muted small">Open the original question, compare answers, and save a note.</p></div></div><div class="review-tabs" role="group" aria-label="Filter review questions">' + [['all', 'All ' + score.total], ['missed', 'Needs review ' + (score.total - score.correct + score.guessedCorrect)], ['guessed', 'Guessed ' + score.guessedCount], ['correct', 'Correct ' + score.correct], ['unanswered', 'Unanswered ' + score.unanswered]].map(item => '<button class="button small ' + (filter === item[0] ? 'subtle' : '') + '" data-action="review-filter" data-filter="' + item[0] + '" aria-pressed="' + (filter === item[0]) + '">' + item[1] + '</button>').join('') + '</div>' + results.map(result => {
+    const content = heading('Results & review', session.label + ' · ' + displayDate(session.submittedAt, true), '<a class="button" href="#daily">Daily practice</a>') + '<p class="hint">' + h(scoringNote) + '</p>' + (isFullAmc8Session(session) ? practiceTargetNotice('Your next practice target') : '') + '<div class="grid-2"><section class="card"><div class="score-hero"><div class="score-circle"><strong>' + score.correct + '</strong><span>out of ' + score.total + '</span></div><div><span class="pill green">Session completed</span><h2 style="margin-top:12px">' + (score.correct === score.total ? 'Every question correct.' : 'There is something to learn here.') + '</h2><p class="muted small">' + (score.correct === score.total ? 'Nice work. Explain one of the harder solutions in your own words before moving on.' : 'Begin with one missed question. Try a different approach, then compare with the worked solution.') + '</p></div></div><div class="score-details"><div><strong>' + score.correct + '</strong>Correct</div><div><strong>' + score.incorrect + '</strong>Incorrect</div><div><strong>' + score.unanswered + '</strong>Unanswered</div><div><strong>' + duration(session.durationSeconds) + '</strong>' + (session.timerVersion === 2 ? 'Session study time' : 'Session elapsed time') + '</div></div></section><section class="card"><h2>This session by topic</h2><p class="muted small">A snapshot of this set of questions</p>' + topicBars(topicStats) + '</section></div>' + learningMetrics(score, 'How you answered') + '<section class="section-gap"><div class="card-header"><div><h2>Review your questions</h2><p class="muted small">Open the original question, compare answers, and save a note.</p></div></div><div class="review-tabs" role="group" aria-label="Filter review questions">' + [['all', 'All ' + score.total], ['missed', 'Needs review ' + (score.total - score.correct + score.guessedCorrect)], ['guessed', 'Guessed ' + score.guessedCount], ['correct', 'Correct ' + score.correct], ['unanswered', 'Unanswered ' + score.unanswered]].map(item => '<button class="button small ' + (filter === item[0] ? 'subtle' : '') + '" data-action="review-filter" data-filter="' + item[0] + '" aria-pressed="' + (filter === item[0]) + '">' + item[1] + '</button>').join('') + '</div>' + results.map(result => {
       const q = byId.get(result.id);
       const originalIndex = session.questionIds.indexOf(q.id);
       const expanded = ui.expandedReview.has(q.id);
@@ -724,10 +823,12 @@
     document.querySelectorAll('[data-note-id]').forEach(el => el.addEventListener('input', () => { if (studyBlocked()) return; state.notes[el.dataset.noteId] = el.value; saveState(); }));
   }
   function render() {
-    pauseQuestionTime();
+    stopTimers();
     readyQuestion = null;
     questionRenderToken++;
     const r = route();
+    if (state.activeSession && r.name !== 'session') pauseSession(false);
+    if (studyBlocked()) return renderSettings();
     if (r.name === 'session') return renderSession();
     if (r.name === 'review') return renderReview(r.id);
     ({ home: renderHome, placement: renderPlacement, papers: renderPapers, daily: renderDaily, library: renderLibrary, progress: renderProgress, settings: renderSettings }[r.name] || renderHome)();
@@ -751,7 +852,10 @@
     if (state.activeSession) { toast('Continue or submit your active session first.'); return go('session'); }
     if (preparing) return toast('Your test papers are being prepared. Please wait a moment.');
     if (!ids.length || ids.some(id => !byId.has(id)) || new Set(ids).size !== ids.length) return toast('The selected questions could not be prepared. Please refresh the app.');
+    if (['daily', 'practice', 'stretch'].includes(kind) && ids.some(id => !E.questionInPracticeTarget(byId.get(id), currentPracticeTarget()))) return toast('These questions are outside your current practice target. Choose another set or change your target in Settings.');
     const timed = kind === 'placement' || kind === 'year';
+    const generation = stateGeneration;
+    const navigation = navigationGeneration;
     if (timed) {
       preparing = true;
       const main = document.getElementById('main');
@@ -777,11 +881,16 @@
         preparing = false;
         document.querySelectorAll('[data-action^="start-"], [data-action="practice-question"]').forEach(button => { button.disabled = false; });
       }
-      if (studyBlocked()) return go('settings');
+      if (navigation !== navigationGeneration || document.hidden || !pageIsActive) {
+        notice.remove();
+        toast('The test has not started. Start it again when you are ready.');
+        return;
+      }
       if (state.activeSession) return go('session');
     }
+    if (studyBlocked() || generation !== stateGeneration) return render();
     const now = Date.now();
-    state.activeSession = { id: uid(), kind, label, questionIds: ids.slice(), answers: {}, guesses: Object.fromEntries(ids.map(id => [id, false])), flags: [], startedAt: new Date(now).toISOString(), durationSeconds: 0, questionSeconds: {}, timed, currentIndex: 0, lastTickAt: now, ...(timed ? { deadline: now + 40 * 60 * 1000 } : {}), ...(options || {}) };
+    state.activeSession = { id: uid(), kind, label, questionIds: ids.slice(), answers: {}, guesses: Object.fromEntries(ids.map(id => [id, false])), flags: [], startedAt: new Date(now).toISOString(), durationSeconds: 0, questionSeconds: {}, timed, timerVersion: 2, paused: false, currentIndex: 0, ...(timed ? { deadline: now + 40 * 60 * 1000 } : {}), ...(options || {}) };
     saveState();
     go('session');
   }
@@ -793,15 +902,15 @@
       const unanswered = s.questionIds.filter(id => !letters.includes(s.answers[id])).length;
       if (!automatic) {
         submissionConfirmationOpen = true;
-        pauseQuestionTime();
+        stopTimers();
         const okay = await confirmAction(s.timed ? 'Submit your test?' : 'Finish your practice?', unanswered ? 'You have ' + unanswered + ' unanswered ' + (unanswered === 1 ? 'question' : 'questions') + '. Unanswered questions earn zero points. You can still return and review before submitting.' : 'All questions have an answer. Once submitted, you will see your score and the correct answers.', s.timed ? 'Submit test' : 'Finish practice');
         submissionConfirmationOpen = false;
         if (!okay || studyBlocked() || !state.activeSession || state.activeSession.id !== s.id) return;
       }
-      pauseQuestionTime();
+      stopTimers();
       const now = Date.now();
-      const elapsed = Math.max(0, Math.round((now - Date.parse(s.startedAt)) / 1000));
-      const completed = { ...s, submittedAt: new Date(now).toISOString(), durationSeconds: s.timed ? Math.min(2400, elapsed) : elapsed };
+      const elapsed = sessionTimer.seconds(s);
+      const completed = { ...s, paused: true, submittedAt: new Date(now).toISOString(), durationSeconds: s.timed ? Math.min(2400, elapsed) : elapsed };
       state = E.recordSession(state, completed);
       state.activeSession = null;
       saveState();
@@ -815,8 +924,8 @@
     } finally { submitting = false; submissionConfirmationOpen = false; if (state.activeSession) syncQuestionTime(); }
   }
   function chooseAnswer(letter) {
-    if (studyBlocked() || !state.activeSession || route().name !== 'session' || !letters.includes(letter)) return;
-    if (state.activeSession.timed && Date.now() >= state.activeSession.deadline) return submitSession(true);
+    if (studyBlocked() || !state.activeSession || state.activeSession.paused || document.hidden || !pageIsActive || submissionConfirmationOpen || route().name !== 'session' || !letters.includes(letter)) return;
+    if (state.activeSession.timed && sessionTimer.remaining(state.activeSession) <= 0) return submitSession(true);
     trackQuestionTime();
     const s = state.activeSession, id = s.questionIds[s.currentIndex];
     s.answers[id] = letter;
@@ -826,8 +935,9 @@
     updateAnswerUI();
   }
   function jumpQuestion(index) {
-    if (studyBlocked() || !state.activeSession) return;
-    pauseQuestionTime();
+    if (studyBlocked() || !state.activeSession || state.activeSession.paused || document.hidden || !pageIsActive || route().name !== 'session') return;
+    if (state.activeSession.timed && sessionTimer.remaining(state.activeSession) <= 0) return submitSession(true);
+    stopTimers();
     state.activeSession.currentIndex = Math.max(0, Math.min(index, state.activeSession.questionIds.length - 1));
     saveState();
     renderSession();
@@ -861,6 +971,7 @@
       stopForReplacement();
       clearSyncConnection();
       state = valid.state;
+      preparePausedSession(state.activeSession);
       saveState();
       renderSettings();
       toast('Your progress backup has been restored.');
@@ -916,14 +1027,18 @@
     if (!button || button.disabled) return;
     const action = button.dataset.action;
     if (studyBlocked() && !['export', 'sync-open', 'sync-disconnect', 'sync-use-remote', 'sync-use-local', 'sync-export-local', 'sync-export-remote', 'reload-studio'].includes(action)) return toast('Resolve the progress notice in Settings before continuing.');
+    if (['answer', 'clear-answer', 'guess-question', 'previous-question', 'next-question', 'jump-question', 'flag-question'].includes(action) && (!state.activeSession || state.activeSession.paused || document.hidden || !pageIsActive || route().name !== 'session')) return;
     try {
       if (action === 'reload-studio') location.reload();
+      else if (action === 'pause-session') { pauseSession(); return; }
+      else if (action === 'resume-session') { resumeSession(); return; }
       else if (action === 'sync-open') go('settings');
       else if (action === 'sync-now') {
         const okay = await syncNow('manual');
         if (okay) toast(syncDirty() ? 'Recent progress is saved on GitHub. Newer work will sync next.' : 'Your progress is saved on GitHub.');
       } else if (action === 'sync-switch') {
-        pauseQuestionTime();
+        navigationGeneration++;
+        pauseSession(false);
         saveState();
         history.replaceState(null, '', '#home');
         renderHome();
@@ -946,7 +1061,7 @@
         }
       } else if (action === 'start-placement') {
         if (state.activeSession) return go('session');
-        const okay = await confirmAction('Ready to begin?', 'The source papers will load first, then your 40-minute timer starts. It keeps running even if you leave or reload the page. Keep scratch paper and a pencil nearby.', 'Start 40-minute test');
+        const okay = await confirmAction('Ready to begin?', 'The source papers will load first, then you have 40 minutes of active study time. Home or Pause stops all timers. Choose Continue or Resume when you are ready. Keep scratch paper and a pencil nearby.', 'Start 40-minute test');
         if (okay) startSession('placement', E.buildPlacement(bank, { year: 2024 }), '2024 AMC 8 · Placement full paper', { year: 2024 });
       } else if (action === 'start-daily') {
         if (state.activeSession) return go('session');
@@ -957,13 +1072,15 @@
       } else if (action === 'start-practice-set' || action === 'start-stretch-set') {
         if (state.activeSession) return go('session');
         const stretch = action === 'start-stretch-set';
-        const tier = stretch ? 'stretch' : document.getElementById('practice-tier').value;
+        if (stretch && !eligiblePracticeQuestions(currentPracticeTarget()).some(q => tierOf(q) === 'stretch')) return toast('Stretch questions are outside your current target. You can change your target in Settings.');
+        const tier = stretch ? 'stretch' : (document.getElementById('practice-tier')?.value || 'all');
         const count = Number(document.getElementById(stretch ? 'stretch-count' : 'practice-count').value);
         const topic = document.getElementById(stretch ? 'stretch-topic' : 'practice-topic').value;
         const plan = E.buildPracticeSet(bank, state, { tier, count, topic, date: localDay() });
         if (!plan.questionIds.length) return toast('No questions are available for that selection. Try another topic or level.');
         startSession(stretch ? 'stretch' : 'practice', plan.questionIds, 'AMC 10 · ' + tierNames[tier] + (topic ? ' · ' + topic : ''), { practiceTier: tier });
       } else if (action === 'browse-stretch') {
+        if (!eligiblePracticeQuestions(currentPracticeTarget()).some(q => tierOf(q) === 'stretch')) return toast('Stretch questions are outside your current target. You can change your target in Settings.');
         ui.filters.tier = 'stretch';
         ui.libraryPage = 1;
         renderLibrary();
@@ -972,22 +1089,23 @@
         if (state.activeSession) return go('session');
         const year = Number(button.dataset.year || document.getElementById('full-year').value);
         const reserved = state.profile.reserveRecent && year >= 2025 && dayCount() > 7;
-        const okay = await confirmAction('Start the ' + year + ' AMC 8 paper?', (reserved ? 'You reserved this recent paper for the final week. Starting now will use those fresh questions. ' : '') + 'This is a 25-question, 40-minute test with the original question order.', 'Start full paper');
+        const okay = await confirmAction('Start the ' + year + ' AMC 8 paper?', (reserved ? 'You reserved this recent paper for the final week. Starting now will use those fresh questions. ' : '') + 'This is a 25-question test with 40 minutes of active study time and the original question order. Home or Pause stops all timers.', 'Start full paper');
         if (okay) startSession('year', E.buildFullPaper(bank, year), year + ' AMC 8 · Full paper', { year });
       } else if (action === 'practice-question') {
         const q = byId.get(button.dataset.id);
+        if (q && E.isAmc10(q) && !E.questionInPracticeTarget(q, currentPracticeTarget())) return toast('This question is outside your current target. You can change your target in Settings.');
         if (q && E.isAmc10(q)) startSession(tierOf(q) === 'stretch' ? 'stretch' : 'practice', [q.id], 'Practice · ' + qLabel(q), { practiceTier: tierOf(q) });
       } else if (action === 'answer') chooseAnswer(button.dataset.letter);
       else if (action === 'clear-answer' && state.activeSession) {
         const s = state.activeSession, id = s.questionIds[s.currentIndex];
-        if (s.timed && Date.now() >= s.deadline) return submitSession(true);
+        if (s.timed && sessionTimer.remaining(s) <= 0) return submitSession(true);
         delete s.answers[id];
         s.guesses = s.guesses || {};
         s.guesses[id] = false;
         saveState(); updateAnswerUI();
       } else if (action === 'guess-question' && state.activeSession) {
         const s = state.activeSession, id = s.questionIds[s.currentIndex];
-        if (s.timed && Date.now() >= s.deadline) return submitSession(true);
+        if (s.timed && sessionTimer.remaining(s) <= 0) return submitSession(true);
         s.guesses = s.guesses || {};
         s.guesses[id] = guessValue(s, id) !== true;
         saveState(); updateAnswerUI();
@@ -1020,7 +1138,7 @@
         if (okay) { await window.AMC8Viewer.clearCache(); refreshCacheStatus(); toast('Downloaded papers have been cleared. Your progress is unchanged.'); }
       } else if (action === 'reset-progress') {
         const okay = await confirmAction('Reset all local progress?', 'This disconnects sync and clears scores, answers, notes, daily plans, and any active session in this browser. Your GitHub copy is kept. Local progress cannot be restored without a backup or reconnecting to GitHub.', 'Reset progress', true);
-        if (okay) { clearSyncConnection(); pauseQuestionTime(); readyQuestion = null; questionRenderToken++; const profile = state.profile; state = E.defaultState(); state.profile = profile; saveState(); renderSettings(); toast('Local progress has been reset.'); }
+        if (okay) { clearSyncConnection(); stopForReplacement(); const profile = state.profile; state = E.defaultState(); state.profile = profile; saveState(); renderSettings(); toast('Local progress has been reset.'); }
       }
     } catch (error) { toast(error.message || 'That action could not be completed. Please try again.'); }
   });
@@ -1028,19 +1146,36 @@
     if (studyBlocked() || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
     if (route().name === 'session' && letters.includes(event.key.toUpperCase())) { event.preventDefault(); chooseAnswer(event.key.toUpperCase()); }
   });
-  window.addEventListener('hashchange', () => { if (startupPending) return; pauseQuestionTime(); saveState(); if (studyBlocked()) renderSettings(); else render(); window.scrollTo({ top: 0 }); });
-  document.addEventListener('visibilitychange', async () => {
-    if (document.hidden || studyBlocked()) pauseQuestionTime();
-    else if (syncMeta && syncToken && !syncDirty()) {
-      syncForegroundPending = true;
-      pauseQuestionTime();
-      try { await syncNow('foreground'); }
-      finally { syncForegroundPending = false; if (!document.hidden && !studyBlocked()) syncQuestionTime(); }
-    } else { syncQuestionTime(); syncNow('foreground'); }
-    if (state.activeSession) saveState();
+  window.addEventListener('hashchange', () => {
+    navigationGeneration++;
+    if (startupPending) { stopTimers(); return; }
+    if (route().name !== 'session') pauseSession(false); else stopTimers();
+    saveState();
+    if (studyBlocked()) renderSettings(); else render();
+    window.scrollTo({ top: 0 });
   });
-  window.addEventListener('pagehide', () => { pageIsActive = false; pauseQuestionTime(); if (state.activeSession) saveState(); });
-  window.addEventListener('pageshow', () => { pageIsActive = true; if (!studyBlocked()) syncQuestionTime(); });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) {
+      navigationGeneration++;
+      if (startupPending) stopTimers(); else pauseSession(false);
+      return;
+    }
+    if (studyBlocked()) { stopTimers(); return; }
+    if (syncMeta && syncToken && !syncDirty()) {
+      syncForegroundPending = true;
+      stopTimers();
+      try { await syncNow('foreground'); }
+      finally {
+        syncForegroundPending = false;
+        if (!document.hidden && !studyBlocked() && state.activeSession && route().name === 'session') renderSession();
+      }
+    } else {
+      if (state.activeSession && route().name === 'session') renderSession();
+      syncNow('foreground');
+    }
+  });
+  window.addEventListener('pagehide', () => { navigationGeneration++; pageIsActive = false; if (startupPending) stopTimers(); else pauseSession(false); });
+  window.addEventListener('pageshow', () => { pageIsActive = true; if (!studyBlocked() && state.activeSession && state.activeSession.paused && route().name === 'session') renderSession(); });
   window.addEventListener('online', () => syncNow('online'));
   window.addEventListener('storage', event => { if ((event.key === STORAGE_KEY && event.newValue !== savedStateText) || event.key === SYNC_KEY) blockOtherTab(); });
   setInterval(() => { if (!document.hidden && !studyBlocked()) syncNow('interval'); }, 60000);
@@ -1050,10 +1185,9 @@
     const s = state.activeSession;
     if (!s) return;
     saveState();
-    const time = s.timed ? Math.ceil((s.deadline - Date.now()) / 1000) : (Date.now() - Date.parse(s.startedAt)) / 1000;
-    const timer = document.getElementById('session-timer');
-    if (timer) { timer.textContent = duration(time); timer.classList.toggle('urgent', s.timed && time <= 300); }
-    if (s.timed && time <= 0) {
+    const time = sessionTime(s);
+    updateSessionTimer();
+    if (s.timed && !s.paused && time <= 0 && route().name === 'session') {
       if (submissionConfirmationOpen) {
         const dialog = document.querySelector('dialog[open]');
         if (dialog) dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
@@ -1064,10 +1198,11 @@
   function resumeStudyUI() {
     if (studyBlocked()) { history.replaceState(null, '', '#settings'); renderSettings(); return; }
     if (state.activeSession) {
-      if (state.activeSession.timed && !state.activeSession.deadline) state.activeSession.deadline = Date.parse(state.activeSession.startedAt) + 40 * 60 * 1000;
-      if (state.activeSession.timed && Date.now() >= state.activeSession.deadline) submitSession(true);
-      else { history.replaceState(null, '', '#session'); renderSession(); }
-    } else render();
+      stopTimers();
+      preparePausedSession(state.activeSession);
+      saveState();
+    }
+    render();
   }
   async function boot() {
     if (syncMeta && syncToken && !qaTag && !storageError) {
