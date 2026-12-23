@@ -367,3 +367,144 @@ test('the distributable excludes cloud sync and blocks browser form submission',
   assert.match(viewer, /credentials:\s*'omit'/);
   assert.match(viewer, /referrerPolicy:\s*'no-referrer'/);
 });
+
+async function placedLearner(confidentThrough = 0) {
+  const h = harness();
+  h.submitName('Synthetic range learner');
+  await h.api.startSession('placement', h.api.placementIds(), 'Synthetic placement', {year: 2024});
+  await h.settle();
+  const questions = h.context.AMC8_BANK.questions;
+  const session = h.api.state.activeSession;
+  for (const id of session.questionIds) {
+    const q = questions.find(question => question.id === id);
+    if (q.number <= confidentThrough) {
+      session.answers[id] = q.answer;
+      session.guesses[id] = false;
+    }
+  }
+  await h.api.submitSession(true);
+  h.api.render();
+  await h.settle();
+  return h;
+}
+
+function changeTarget(h, practiceTarget) {
+  h.navigate('#settings');
+  const form = h.document.getElementById('settings-form');
+  form.values = {
+    name: h.api.state.profile.name,
+    contestDate: h.api.state.profile.contestDate,
+    dailyCount: String(h.api.state.profile.dailyCount),
+    reserveRecent: h.api.state.profile.reserveRecent ? 'on' : null,
+    practiceTarget
+  };
+  let prevented = false;
+  form.fire('submit', {target: form, preventDefault() { prevented = true; }});
+  assert.equal(prevented, true, 'the target setting is saved locally, not submitted');
+  h.api.render();
+}
+
+function allQuestions(h) {
+  return [...h.context.AMC8_BANK.questions, ...h.context.AMC10_BANK.questions];
+}
+
+test('placement results guide beginners and stronger learners to different practice targets', async () => {
+  const cases = [
+    [0, 'amc8-1-10'], [10, 'amc8-10-15'],
+    [15, 'amc8-15-20'], [20, 'amc8-20-25']
+  ];
+  for (const [confidentThrough, expected] of cases) {
+    const h = await placedLearner(confidentThrough);
+    const target = h.context.AMC8Engine.resolvePracticeTarget(allQuestions(h), h.api.state);
+    assert.equal(h.api.state.profile.practiceTarget, 'auto');
+    assert.equal(target.id, expected);
+    assert.ok(h.html.includes(target.label), 'the placement review shows the recommended target');
+    h.navigate('#settings');
+    assert.match(h.html, /name="practiceTarget"/);
+    for (const [, id] of cases) assert.ok(h.html.includes('value="' + id + '"'));
+    h.assertIsolated();
+  }
+});
+
+test('manual target settings survive reload and filter the real question browser', async () => {
+  const h = await placedLearner(20);
+  changeTarget(h, 'amc8-1-10');
+  assert.equal(h.api.state.profile.practiceTarget, 'amc8-1-10');
+  const saved = JSON.parse(h.localStorage.data.get(KEY));
+  assert.equal(saved.profile.practiceTarget, 'amc8-1-10');
+  const reloaded = harness({local: saved, hash: '#library'});
+  await reloaded.settle();
+  const target = reloaded.context.AMC8Engine.resolvePracticeTarget(allQuestions(reloaded), reloaded.api.state);
+  assert.equal(target.id, 'amc8-1-10');
+  assert.equal(target.mode, 'manual');
+  const ids = [...reloaded.html.matchAll(/data-action="practice-question"\s+data-id="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(ids.length > 0, 'the narrowed browser still offers real questions');
+  for (const id of ids) {
+    const q = reloaded.context.AMC10_BANK.questions.find(question => question.id === id);
+    assert.ok(q && q.number >= 1 && q.number <= 3, 'every displayed question is inside the manual target');
+  }
+  h.assertIsolated(); reloaded.assertIsolated();
+});
+
+test('an out-of-range individual question or stretch action cannot bypass the selected target', async () => {
+  const h = await placedLearner(20);
+  changeTarget(h, 'amc8-1-10');
+  h.navigate('#library');
+  const outside = h.context.AMC10_BANK.questions.find(q => q.number === 18);
+  await h.click('practice-question', {id: outside.id});
+  await h.settle();
+  assert.equal(h.api.state.activeSession, null);
+  h.document.getElementById('stretch-count').value = '3';
+  h.document.getElementById('stretch-topic').value = '';
+  await h.click('start-stretch-set');
+  await h.settle();
+  assert.equal(h.api.state.activeSession, null);
+  const inside = h.context.AMC10_BANK.questions.find(q => q.number === 1);
+  await h.click('practice-question', {id: inside.id});
+  await h.settle();
+  assert.deepEqual(plain(h.api.state.activeSession.questionIds), [inside.id]);
+  h.assertIsolated();
+});
+
+test('a target change preserves a started daily set and applies to the following new set', async () => {
+  const h = await placedLearner(0);
+  h.navigate('#daily');
+  await h.click('start-daily');
+  await h.settle();
+  assert.equal(h.api.state.activeSession.kind, 'daily');
+  h.api.render(); await h.settle();
+  const beforeIds = plain(h.api.state.activeSession.questionIds);
+  const firstId = beforeIds[0];
+  h.api.chooseAnswer('B');
+  await h.click('guess-question');
+  h.advance(4500);
+  h.api.pauseQuestionTime();
+  changeTarget(h, 'amc8-20-25');
+  assert.deepEqual(plain(h.api.state.activeSession.questionIds), beforeIds);
+  assert.equal(h.api.state.activeSession.answers[firstId], 'B');
+  assert.equal(h.api.state.activeSession.guesses[firstId], true);
+  assert.equal(h.api.state.activeSession.questionSeconds[firstId], 4.5);
+  assert.equal(h.api.state.profile.practiceTarget, 'amc8-20-25');
+  const next = h.context.AMC8Engine.buildDailyPlan(allQuestions(h), h.api.state, '2026-12-23');
+  assert.ok(next.questionIds.length > 0);
+  for (const id of next.questionIds) {
+    const q = h.context.AMC10_BANK.questions.find(question => question.id === id);
+    assert.ok(q && q.number >= 10 && q.number <= 18);
+  }
+  const saved = JSON.parse(h.localStorage.data.get(KEY));
+  assert.equal(saved.activeSession.guesses[firstId], true);
+  assert.equal(saved.activeSession.questionSeconds[firstId], 4.5);
+  h.assertIsolated();
+});
+
+test('switching back to automatic uses the learner recommendation without discarding history', async () => {
+  const h = await placedLearner(10);
+  const previousSessions = plain(h.api.state.sessions);
+  changeTarget(h, 'amc8-20-25');
+  changeTarget(h, 'auto');
+  const target = h.context.AMC8Engine.resolvePracticeTarget(allQuestions(h), h.api.state);
+  assert.equal(target.id, 'amc8-10-15');
+  assert.equal(target.mode, 'auto');
+  assert.deepEqual(plain(h.api.state.sessions), previousSessions);
+  h.assertIsolated();
+});
