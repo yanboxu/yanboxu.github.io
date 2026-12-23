@@ -10,13 +10,43 @@ A shareable, local-only practice site for learners preparing for AMC 8.
 2. Read the placement instructions, then start the complete 2024 AMC 8 paper:
    25 original questions, in their original order, with 40 minutes.
 3. Review the result and its recommended practice target, then begin adaptive
-   daily practice. The studio keeps AMC 8 papers as complete tests and uses
-   AMC 10 questions #1–18 for foundation, bridge, core, and stretch practice.
+   daily practice. New practice is half GPT-generated and half AMC 10
+   questions, selected within the recommended target range. Real AMC 8 papers
+   remain complete tests; 15 labeled GPT-generated full mocks are also available.
 
 The learner's name is remembered on this browser. Answers, guessed-answer
 marks, question times, notes, daily plans, and unfinished sessions are saved
 locally. Reloading restores an unfinished session in a paused state. Select
 Continue or Resume when ready to keep working.
+
+## GPT-generated mock tests and equal-mix practice
+
+Open **GPT mock tests** for 15 complete, newly written AMC 8-style tests.
+Each has 25 questions, a 40-minute active-time limit, and explicit
+**GPT-generated** labels. Questions, diagrams, answers, worked solutions,
+common pitfalls, and coaching prompts are included. Cards show how many
+questions have already appeared in the learner's saved practice history.
+These are unofficial practice assessments; their difficulty is not
+statistically calibrated against official AMC 8 scores.
+
+The same 375 generated questions are available individually. Every new daily,
+topic, or stretch set is **half GPT-generated and half AMC 10**. A 10-question
+set contains five from each source. Practice sizes are even (2–24); older odd
+preferences remain stored, while new sets round up within the limit. If a
+chosen topic and target have fewer eligible pairs, the app offers a shorter
+balanced set or explains that no pair is available. It never substitutes
+outside the selected topic or target. An individual **Practice pair** action
+keeps the chosen question first and adds one matching opposite-source item.
+
+Real AMC 8 questions remain complete historical test sets. The existing real
+2024 placement is unchanged. A completed generated mock can inform later
+practice targets as a clearly labeled practice assessment. Correct guesses
+still earn a point, but remain review items and do not establish mastery.
+Already started sessions keep their saved questions, answers, and timings.
+
+Generated formulas are compiled into native MathML and original diagrams are
+inline SVG, so these questions need no source-PDF download or runtime math
+service. See `tools/GPT_BANK_BUILD.md` for editing and rebuilding the bank.
 
 ## Pausing and resuming
 
@@ -46,20 +76,21 @@ visit. Unmeasured intervals from the older timer cannot be reconstructed.
 
 **Settings → Practice target** offers Automatic and four manual choices:
 
-| Target skills | Eligible AMC 10 positions |
-| --- | --- |
-| AMC 8 #1–10 | #1–3 |
-| AMC 8 #10–15 | #4–6 |
-| AMC 8 #15–20 | #7–10 |
-| AMC 8 #20–25 | #10–18: regular #10–15, stretch #16–18 |
+| Target skills | GPT-generated positions | Eligible AMC 10 positions |
+| --- | --- | --- |
+| AMC 8 #1–10 | #1–10 | #1–3 |
+| AMC 8 #10–15 | #10–15 | #4–6 |
+| AMC 8 #15–20 | #15–20 | #7–10 |
+| AMC 8 #20–25 | #20–25 | #10–18: regular #10–15, stretch #16–18 |
 
 These are broad training ranges, not official or statistically calibrated
-equivalences between contest question numbers. Questions keep their original
-contest, year, form, number, answer choices, and source diagrams. All #1–18
+equivalences between contest question numbers. AMC 10 questions keep their
+original contest, year, form, number, answer choices, and source diagrams. All #1–18
 questions are available in the bank, including items with unfamiliar algebra
 or geometry; a target range is guidance, not a prerequisite guarantee.
 
-Automatic starts with the latest completed full AMC 8 assessment. It checks
+Automatic starts with the latest completed full AMC 8 assessment or labeled
+GPT-generated full mock. The initial placement remains the real AMC 8 paper. It checks
 confident correct answers in the non-overlapping blocks #1–10, #11–15, and
 #16–20, and starts at the first block below 80%. If all three are secure, it
 recommends the #20–25 target. A correct answer marked as guessed is scored
@@ -121,7 +152,10 @@ The archive contains 375 AMC 8 records from 15 completed contests and all
 collection uses the spring A/B papers. Original question PDFs are loaded from
 LIVE by Po-Shen Loh. Problems are © Mathematical Association of America;
 PDF typesetting and hosting are credited to LIVE. This independent practice
-tool is not endorsed by MAA or LIVE. Worked solutions open at their source.
+tool is not endorsed by MAA or LIVE. Historical worked solutions open at their
+source. A separate bank contains 375 newly written GPT-generated problems
+with 107 original diagrams and inline worked solutions, arranged as 15 full
+mock tests and also used for equal-mix practice.
 
 Question time measures time spent in an active session with a loaded question.
 All study timers pause when the learner pauses or leaves the session, including

@@ -1,6 +1,6 @@
-/* Local-only contest practice engine. No network requests or generated questions.
- * AMC 8 papers retain their original question order. AMC 10 practice targets
- * tiers are practice-selection heuristics, not calibrated AMC 8 equivalents.
+/* Local-only contest practice engine. No network requests.
+ * Real AMC 8 papers and labeled GPT-generated mocks keep their full order.
+ * Practice uses equal source quotas; target ranges are coaching heuristics.
  */
 (function (root, factory) {
   'use strict';
@@ -12,9 +12,9 @@
 
   var TOPICS = ['Arithmetic', 'Algebra', 'Geometry', 'Counting & Probability', 'Logic & Data'];
   var LETTERS = ['A', 'B', 'C', 'D', 'E'];
-  var KINDS = ['placement', 'daily', 'year', 'practice', 'stretch'];
+  var KINDS = ['placement', 'daily', 'year', 'mock', 'practice', 'stretch'];
   var DAY_MS = 86400000;
-  var PRACTICE_POLICY_VERSION = 1;
+  var PRACTICE_POLICY_VERSION = 2;
   // These overlapping curriculum ranges are coaching guides, not measured
   // cross-contest difficulty equivalences. Full AMC 8 papers are never filtered.
   var PRACTICE_TARGETS = [
@@ -50,16 +50,19 @@
     return number / DAY_MS;
   }
   function dayFromNumber(value) { return new Date(value * DAY_MS).toISOString().slice(0, 10); }
-  function isAmc8(question) { return !!question && (question.contest === 'AMC8' || /^amc8-/.test(question.id || '')); }
-  function isAmc10(question) { return !!question && (question.contest === 'AMC10' || /^amc10-/.test(question.id || '')); }
-  function contestOf(question) { return isAmc10(question) ? 'AMC10' : (isAmc8(question) ? 'AMC8' : 'Unknown'); }
+  function isGpt(question) { return !!question && (question.contest === 'GPT' || question.sourceType === 'gpt-generated' || question.generated === true || /^amc8-original-\d{2}-\d{2}$/.test(question.id || '')); }
+  function isAmc8(question) { return !!question && !isGpt(question) && (question.contest === 'AMC8' || /^amc8-\d{4}-\d{2}$/.test(question.id || '')); }
+  function isAmc10(question) { return !!question && !isGpt(question) && (question.contest === 'AMC10' || /^amc10-/.test(question.id || '')); }
+  function contestOf(question) { return isGpt(question) ? 'GPT' : isAmc10(question) ? 'AMC10' : (isAmc8(question) ? 'AMC8' : 'Unknown'); }
   function practiceTierOf(question) {
+    if (isGpt(question)) return question.number <= 10 ? 'foundation' : question.number <= 15 ? 'bridge' : 'core';
     if (!isAmc10(question)) return null;
     if (['foundation', 'bridge', 'core', 'stretch'].indexOf(question.practiceTier) >= 0) return question.practiceTier;
     return question.number < 8 ? 'foundation' : question.number < 10 ? 'bridge' : (question.number <= 15 ? 'core' : 'stretch');
   }
   function questionLabel(question) {
     if (!question) return 'Unknown question';
+    if (isGpt(question)) return 'GPT-generated Mock ' + String(question.mockNumber).padStart(2, '0') + ' #' + question.number;
     if (isAmc10(question)) {
       var exam = String(question.exam || question.year), suffix = exam.replace(/^\d{4}/, '');
       return question.year + ' AMC 10' + suffix + ' #' + question.number;
@@ -124,6 +127,15 @@
     }
     return paper.map(function (q) { return q.id; });
   }
+  function buildMockPaper(bank, mockNumber) {
+    byId(bank);
+    mockNumber = Number(mockNumber);
+    var paper = arrayBank(bank).filter(function (q) { return isGpt(q) && q.mockNumber === mockNumber; }).sort(function (a, b) { return a.number - b.number; });
+    if (!Number.isInteger(mockNumber) || mockNumber < 1 || mockNumber > 15 || paper.length !== 25 || paper.some(function (q, index) { return q.number !== index + 1 || !answerOf(q.answer); })) {
+      throw new Error('A complete GPT-generated mock needs every position 1–25 from the same mock.');
+    }
+    return paper.map(function (q) { return q.id; });
+  }
   function buildPlacement(bank, options) {
     byId(bank);
     // The former seed argument is accepted so older callers still work.
@@ -153,7 +165,7 @@
       var skips = matching.filter(function (row) { return row.unanswered; }).length;
       return Object.assign({ topic: topic, total: matching.length, answered: matching.length - skips, unanswered: skips, correct: hits, accuracy: matching.length ? hits / matching.length : null }, attemptMetrics(matching));
     });
-    var contestBreakdown = ['AMC8', 'AMC10'].map(function (contest) {
+    var contestBreakdown = ['AMC8', 'AMC10', 'GPT'].map(function (contest) {
       var matching = rows.filter(function (row) { return row.contest === contest; });
       var hits = matching.filter(function (row) { return row.correct; }).length;
       return Object.assign({ contest: contest, total: matching.length, correct: hits, accuracy: matching.length ? hits / matching.length : null }, attemptMetrics(matching));
@@ -188,13 +200,16 @@
   }
   function questionInPracticeTarget(question, target) {
     target = findPracticeTarget(typeof target === 'string' ? target : target && target.id);
-    return !!target && isAmc10(question) && Number.isInteger(question.number) && question.number >= target.amc10Min && question.number <= target.amc10Max;
+    if (!target || !question || !Number.isInteger(question.number)) return false;
+    if (isGpt(question)) return question.number >= target.amc8Min && question.number <= target.amc8Max;
+    return isAmc10(question) && question.number >= target.amc10Min && question.number <= target.amc10Max;
   }
   function isCompleteAssessment(session, questionMap) {
     var ids = session && session.questionIds || [], first = questionMap.get(ids[0]);
-    return ids.length === 25 && isAmc8(first) && ids.every(function (id, index) {
+    var generatedMock = session && session.kind === 'mock' && isGpt(first) && session.mockNumber === first.mockNumber;
+    return ids.length === 25 && (isAmc8(first) || generatedMock) && ids.every(function (id, index) {
       var question = questionMap.get(id);
-      return isAmc8(question) && question.year === first.year && question.number === index + 1;
+      return question && question.number === index + 1 && (generatedMock ? isGpt(question) && question.mockNumber === first.mockNumber : isAmc8(question) && question.year === first.year);
     });
   }
   function recommendPracticeTarget(bank, state) {
@@ -206,7 +221,9 @@
     var reason = 'Begin with the foundations. Your completed placement test will recommend a starting range.';
     var assessmentId = null;
     if (assessment) {
-      index = 3; source = 'placement'; assessmentId = assessment.id;
+      var generatedAssessment = isGpt(questionMap.get(assessment.questionIds[0]));
+      var assessmentLabel = generatedAssessment ? 'GPT-generated practice mock' : 'full AMC 8 test';
+      index = 3; source = generatedAssessment ? 'gpt-mock' : 'placement'; assessmentId = assessment.id;
       evidenceAfter = Date.parse(assessment.submittedAt);
       // Non-overlapping diagnostic blocks avoid counting a boundary question
       // twice even though the child-facing target labels deliberately overlap.
@@ -219,7 +236,7 @@
         });
         if (secure / (end - start + 1) < 0.8) { index = b; failing = { start: start, end: end, secure: secure, total: end - start + 1 }; break; }
       }
-      reason = failing ? 'Your latest full AMC 8 test had ' + failing.secure + ' of ' + failing.total + ' correct without reported guesses in questions ' + failing.start + '–' + failing.end + '. Build confidence in this range first.' : 'Your latest full AMC 8 test had at least 80% correct without reported guesses in each of questions 1–10, 11–15, and 16–20. Work toward the final five.';
+      reason = failing ? 'Your latest ' + assessmentLabel + ' had ' + failing.secure + ' of ' + failing.total + ' correct without reported guesses in questions ' + failing.start + '–' + failing.end + '. Build confidence in this range first.' : 'Your latest ' + assessmentLabel + ' had at least 80% correct without reported guesses in each of questions 1–10, 11–15, and 16–20. Work toward the final five.';
     }
     // Automatic progression requires at least ten distinct questions and two
     // completed practice sessions. The latest ten distinct questions must be
@@ -238,7 +255,7 @@
       var secureCount = latest.filter(successfulRecall).length;
       if (secureCount < 8) break;
       index++; source = 'performance'; evidenceAfter = recent[0].timestamp;
-      reason = 'You have practised at least 10 distinct questions across two sessions in AMC 10 #' + target.amc10Min + '–' + target.amc10Max + ', with ' + secureCount + ' of your latest 10 correct without reported guesses. Try the next range.';
+      reason = 'You have practised at least 10 distinct questions across two sessions within ' + target.label + ', using GPT-generated or AMC 10 practice, with ' + secureCount + ' of your latest 10 correct without reported guesses. Try the next range.';
     }
     return Object.assign({}, PRACTICE_TARGETS[index], { reason: reason, source: source, assessmentId: assessmentId });
   }
@@ -282,9 +299,9 @@
       var adaptiveRate = current.length ? adaptiveCorrect / current.length : null;
       var initialRate = initial.length ? initialCorrect / initial.length : null;
       var currentRate = current.length ? currentCorrect / current.length : null;
-      var practice = current.filter(function (event) { return event.contest === 'AMC10'; }).sort(function (a, b) { return b.timestamp - a.timestamp || a.id.localeCompare(b.id); }).slice(0, 8);
+      var practice = current.filter(function (event) { return event.contest === 'AMC10' || event.contest === 'GPT'; }).sort(function (a, b) { return b.timestamp - a.timestamp || a.id.localeCompare(b.id); }).slice(0, 8);
       var practiceRate = practice.length ? practice.filter(function (event) { return event.correct; }).length / practice.length : null;
-      var core = current.filter(function (event) { return event.contest === 'AMC10' && event.practiceTier === 'core'; }).sort(function (a, b) { return b.timestamp - a.timestamp || a.id.localeCompare(b.id); }).slice(0, 8);
+      var core = current.filter(function (event) { return (event.contest === 'AMC10' || event.contest === 'GPT') && event.practiceTier === 'core'; }).sort(function (a, b) { return b.timestamp - a.timestamp || a.id.localeCompare(b.id); }).slice(0, 8);
       var coreRate = core.length ? core.filter(successfulRecall).length / core.length : null;
       var practiceRecallRate = practice.length ? practice.filter(successfulRecall).length / practice.length : null;
       var targetTier = (practice.length >= 3 && practiceRecallRate < 0.45) || (!practice.length && current.length >= 2 && adaptiveRate < 0.45) ? 'bridge' : 'core';
@@ -325,9 +342,43 @@
     }, attemptMetrics(history.attempts));
   }
 
-  /* Plans use only AMC 10 practice. Completed AMC 8 assessments inform topic
-   * needs, but original AMC 8 question positions are never equated numerically
-   * with AMC 10 positions. A started plan stays frozen across an app update. */
+  function balancedPracticeCount(value, fallback) {
+    return Math.min(24, 2 * Math.ceil(clamp(Math.floor(Number(value)) || fallback || 10, 1, 25) / 2));
+  }
+  function sourceCounts(ids, questionMap) {
+    var result = { gptCount: 0, amc10Count: 0 };
+    ids.forEach(function (id) {
+      var q = questionMap.get(id);
+      if (isGpt(q)) result.gptCount++;
+      else if (isAmc10(q)) result.amc10Count++;
+    });
+    return result;
+  }
+  function balancedIds(ids, questionMap) {
+    var counts = sourceCounts(ids, questionMap);
+    return ids.length > 0 && counts.gptCount === counts.amc10Count && counts.gptCount + counts.amc10Count === ids.length;
+  }
+  function interleaveSources(ids, questionMap) {
+    if (!ids.length) return [];
+    var first = contestOf(questionMap.get(ids[0]));
+    var gpt = ids.filter(function (id) { return isGpt(questionMap.get(id)); });
+    var amc = ids.filter(function (id) { return isAmc10(questionMap.get(id)); });
+    var ordered = [];
+    for (var i = 0; i < Math.max(gpt.length, amc.length); i++) {
+      var pair = first === 'GPT' ? [gpt[i], amc[i]] : [amc[i], gpt[i]];
+      pair.forEach(function (id) { if (id !== undefined) ordered.push(id); });
+    }
+    return ordered;
+  }
+  function eligibleForTier(question, tier) {
+    if (tier === 'stretch') return isGpt(question) ? question.number >= 21 && question.number <= 25 : practiceTierOf(question) === 'stretch';
+    if (tier === 'all') return practiceTierOf(question) !== 'stretch';
+    return practiceTierOf(question) === tier;
+  }
+
+  /* New practice is equally divided between GPT-generated and AMC 10 items.
+   * Source quotas, target ranges, and optional topic filters are hard bounds.
+   * A started set keeps its questions and timings across this policy change. */
   function buildDailyPlan(bank, state, dateString) {
     state = state || defaultState();
     dateString = dateString || localDay();
@@ -340,20 +391,26 @@
     var validSaved = saved && Array.isArray(saved.questionIds) && saved.questionIds.length && saved.questionIds.every(function (id) { return questionMap.has(id); }) && new Set(saved.questionIds).size === saved.questionIds.length;
     if (frozenSession) {
       if (validSaved && JSON.stringify(saved.questionIds) === JSON.stringify(frozenSession.questionIds)) return clone(saved);
-      return { date: dateString, questionIds: frozenSession.questionIds.slice(), reasons: {}, targetBand: 4, count: frozenSession.questionIds.length, summary: 'This started daily set is preserved. New daily sets use AMC 10 practice.', newCount: 0, reviewCount: frozenSession.questionIds.length, recentPapersReserved: true, placementRecommended: false };
+      return { date: dateString, questionIds: frozenSession.questionIds.slice(), reasons: {}, targetBand: 4, count: frozenSession.questionIds.length, summary: 'This started daily set is preserved. New sets use half GPT-generated and half AMC 10 practice.', newCount: 0, reviewCount: frozenSession.questionIds.length, recentPapersReserved: true, placementRecommended: false };
     }
     var profile = Object.assign({}, defaultState().profile, state.profile || {});
     var target = resolvePracticeTarget(bank, state), history = histories(bank, state);
     var policySignature = practicePolicySignature(profile, target, history);
-    if (validSaved && saved.policyVersion === PRACTICE_POLICY_VERSION && saved.policySignature === policySignature && saved.questionIds.every(function (id) { return questionInPracticeTarget(questionMap.get(id), target); })) return clone(saved);
-    var requestedCount = clamp(Math.floor(Number(profile.dailyCount)) || 10, 1, 25);
+    if (validSaved && saved.policyVersion === PRACTICE_POLICY_VERSION && saved.policySignature === policySignature && balancedIds(saved.questionIds, questionMap) && saved.questionIds.every(function (id) { return questionInPracticeTarget(questionMap.get(id), target); })) return clone(saved);
+    var requestedCount = balancedPracticeCount(profile.dailyCount);
     var pool = arrayBank(bank).filter(function (q) { return questionInPracticeTarget(q, target) && answerOf(q.answer); });
-    var regularPool = pool.filter(function (q) { return practiceTierOf(q) !== 'stretch'; });
     var summary = summarize(bank, state, dateString);
     var stats = new Map(summary.topicStats.map(function (stat) { return [stat.topic, stat]; }));
-    var chosen = [], reasons = {}, used = new Set(), topicUse = {};
     var seenToday = new Set(history.attempts.filter(function (event) { return event.date === dateString; }).map(function (event) { return event.id; }));
-    var stretchLimit = requestedCount >= 8 ? 1 : 0, stretchUsed = 0;
+    var available = pool.filter(function (q) { return !seenToday.has(q.id); });
+    var regularPool = available.filter(function (q) { return practiceTierOf(q) !== 'stretch'; });
+    var readyStretch = available.filter(function (q) { return isAmc10(q) && practiceTierOf(q) === 'stretch' && stats.get(topicOf(q)).stretchReady; });
+    var gptAvailable = regularPool.filter(isGpt).length, amcRegular = regularPool.filter(isAmc10).length;
+    var stretchLimit = requestedCount >= 8 && readyStretch.length ? 1 : 0;
+    var quota = Math.min(requestedCount / 2, gptAvailable, amcRegular + stretchLimit);
+    if (quota * 2 < 8) { stretchLimit = 0; quota = Math.min(requestedCount / 2, gptAvailable, amcRegular); }
+    var count = quota * 2, stretchUsed = 0;
+    var chosen = [], reasons = {}, used = new Set(), topicUse = {}, taken = { GPT: 0, AMC10: 0 };
     function stableTie(q) { return (hash(dateString + '|' + q.id) % 1000) / 1000; }
     function needFor(topic) {
       var stat = stats.get(topic);
@@ -364,20 +421,20 @@
       var tierPenalty = practiceTierOf(q) === 'stretch' || practiceTierOf(q) === stat.practiceTier ? 0 : 28;
       return needFor(topic) * 100 - tierPenalty - (topicUse[topic] || 0) * 22 + stableTie(q);
     }
+    function canAdd(q) {
+      return q && !used.has(q.id) && taken[contestOf(q)] < quota && (practiceTierOf(q) !== 'stretch' || (stretchUsed < stretchLimit && stats.get(topicOf(q)).stretchReady));
+    }
     function add(q, reason) {
-      if (!q || used.has(q.id)) return false;
-      if (practiceTierOf(q) === 'stretch') {
-        if (stretchUsed >= stretchLimit || !stats.get(topicOf(q)).stretchReady) return false;
-        stretchUsed++;
-      }
-      used.add(q.id); chosen.push(q.id); reasons[q.id] = reason;
+      if (!canAdd(q)) return false;
+      if (practiceTierOf(q) === 'stretch') stretchUsed++;
+      taken[contestOf(q)]++; used.add(q.id); chosen.push(q.id); reasons[q.id] = reason;
       topicUse[topicOf(q)] = (topicUse[topicOf(q)] || 0) + 1;
       return true;
     }
     var due = [];
-    pool.forEach(function (q) {
+    available.forEach(function (q) {
       var list = history.byQuestion.get(q.id);
-      if (!list || seenToday.has(q.id)) return;
+      if (!list) return;
       var last = list[list.length - 1], correctRun = 0;
       for (var i = list.length - 1; i >= 0 && successfulRecall(list[i]); i--) correctRun++;
       var interval = successfulRecall(last) ? [3, 7, 14, 30][Math.min(correctRun - 1, 3)] : 1;
@@ -385,69 +442,82 @@
       if (overdue >= 0) due.push({ question: q, last: last, overdue: overdue });
     });
     due.sort(function (a, b) { return Number(successfulRecall(a.last)) - Number(successfulRecall(b.last)) || b.overdue - a.overdue || candidateScore(b.question) - candidateScore(a.question) || a.question.id.localeCompare(b.question.id); });
-    var reviewQuota = Math.min(due.length, Math.max(1, Math.floor(requestedCount * 0.3)));
+    var reviewQuota = Math.min(due.length, Math.max(1, Math.floor(count * 0.3)));
     for (var review = 0; review < due.length && chosen.length < reviewQuota; review++) {
       var item = due[review];
       add(item.question, (item.last.guessed === true ? 'Revisit a guessed answer · ' : successfulRecall(item.last) ? 'Spaced recall · ' : 'Revisit a missed question · ') + topicOf(item.question));
     }
-    var stretch = pool.filter(function (q) { return practiceTierOf(q) === 'stretch' && !used.has(q.id) && !seenToday.has(q.id) && !history.byQuestion.has(q.id) && stats.get(topicOf(q)).stretchReady; });
-    var holdStretch = stretch.length && stretchUsed < stretchLimit ? 1 : 0;
-    while (chosen.length < requestedCount - holdStretch) {
-      var unseen = regularPool.filter(function (q) { return !used.has(q.id) && !seenToday.has(q.id) && !history.byQuestion.has(q.id); });
+    var stretch = readyStretch.filter(function (q) { return canAdd(q) && !history.byQuestion.has(q.id); });
+    var holdStretch = stretch.length && stretchUsed < stretchLimit && taken.AMC10 < quota ? 1 : 0;
+    while (chosen.length < count - holdStretch) {
+      var unseen = regularPool.filter(function (q) { return canAdd(q) && !history.byQuestion.has(q.id) && (!isAmc10(q) || taken.AMC10 < quota - holdStretch); });
       if (!unseen.length) break;
       unseen.sort(function (a, b) { return candidateScore(b) - candidateScore(a) || a.id.localeCompare(b.id); });
       var selected = unseen[0], stat = stats.get(topicOf(selected));
-      var reason = stat.needsWork ? 'Focus topic · ' : (!stat.uniqueAttempted ? 'Explore a topic · ' : 'New problem · ');
-      add(selected, reason + topicOf(selected));
+      add(selected, (stat.needsWork ? 'Focus topic · ' : (!stat.uniqueAttempted ? 'Explore a topic · ' : 'New problem · ')) + topicOf(selected));
     }
-    if (holdStretch && chosen.length < requestedCount) {
+    if (holdStretch) {
       stretch.sort(function (a, b) { return candidateScore(b) - candidateScore(a) || a.id.localeCompare(b.id); });
       add(stretch[0], 'Stretch problem · ' + topicOf(stretch[0]));
     }
-    // An exhausted regular pool does not unlock a batch of harder questions.
-    while (chosen.length < requestedCount) {
-      var remaining = regularPool.filter(function (q) { return !used.has(q.id) && !seenToday.has(q.id); });
+    // An exhausted regular pool never unlocks extra stretch or another source.
+    var dueIds = new Set(due.map(function (item) { return item.question.id; }));
+    while (chosen.length < count) {
+      var remaining = regularPool.concat(readyStretch).filter(canAdd);
       if (!remaining.length) break;
       remaining.sort(function (a, b) {
-        var aDue = due.some(function (d) { return d.question.id === a.id; }), bDue = due.some(function (d) { return d.question.id === b.id; });
-        return Number(bDue) - Number(aDue) || candidateScore(b) - candidateScore(a) || a.id.localeCompare(b.id);
+        return Number(dueIds.has(b.id)) - Number(dueIds.has(a.id)) || candidateScore(b) - candidateScore(a) || a.id.localeCompare(b.id);
       });
-      add(remaining[0], (history.byQuestion.has(remaining[0].id) ? 'Mixed review · ' : 'New problem · ') + topicOf(remaining[0]));
+      var next = remaining[0];
+      add(next, (history.byQuestion.has(next.id) ? 'Mixed review · ' : practiceTierOf(next) === 'stretch' ? 'Stretch problem · ' : 'New problem · ') + topicOf(next));
     }
+    chosen = interleaveSources(chosen, questionMap);
     var newCount = chosen.filter(function (id) { return !history.byQuestion.has(id); }).length, reviewCount = chosen.length - newCount;
-    var description = !chosen.length ? (pool.length ? 'All eligible questions have already been practised today. Review your results or come back tomorrow.' : 'No AMC 10 questions are available in this target range. AMC 8 full papers remain available.') : newCount + ' new and ' + reviewCount + ' review AMC 10 questions' + (stretchUsed ? ', including ' + stretchUsed + ' stretch question' : '') + ', selected within ' + target.label + ' (AMC 10 #' + target.amc10Min + '–' + target.amc10Max + ').';
-    return { date: dateString, questionIds: chosen, reasons: reasons, targetBand: PRACTICE_TARGETS.findIndex(function (item) { return item.id === target.id; }) + 1, count: chosen.length, summary: description, newCount: newCount, reviewCount: reviewCount, recentPapersReserved: true, placementRecommended: !summary.placementComplete, practiceTargetId: target.id, practiceTargetMode: target.mode, policyVersion: PRACTICE_POLICY_VERSION, policySignature: policySignature };
+    var counts = sourceCounts(chosen, questionMap);
+    var description = !chosen.length ? 'A balanced set needs eligible questions from both sources. Questions from one source may have already been practised today, or this range has no matching pair. Review your results, come back tomorrow, or change the target in Settings.' : counts.gptCount + ' GPT-generated + ' + counts.amc10Count + ' AMC 10 questions: ' + newCount + ' new and ' + reviewCount + ' review' + (stretchUsed ? ', including ' + stretchUsed + ' optional AMC 10 stretch question' : '') + ', within ' + target.label + '.' + (chosen.length < requestedCount ? ' The set is shorter to keep an equal mix within this target.' : '');
+    return Object.assign({ date: dateString, questionIds: chosen, reasons: reasons, targetBand: PRACTICE_TARGETS.findIndex(function (item) { return item.id === target.id; }) + 1, count: chosen.length, requestedCount: requestedCount, summary: description, newCount: newCount, reviewCount: reviewCount, recentPapersReserved: true, placementRecommended: !summary.placementComplete, practiceTargetId: target.id, practiceTargetMode: target.mode, policyVersion: PRACTICE_POLICY_VERSION, policySignature: policySignature }, counts);
   }
 
   function buildPracticeSet(bank, state, options) {
     state = state || defaultState(); options = options || {};
-    byId(bank);
+    var questionMap = byId(bank);
     var tier = options.tier || 'all';
     if (['all', 'foundation', 'bridge', 'core', 'stretch'].indexOf(tier) < 0) throw new Error('Choose foundation, bridge, core, stretch, or all regular practice.');
     var topic = options.topic;
     if (topic && topic !== 'all' && TOPICS.indexOf(topic) < 0) throw new Error('Choose a valid practice topic.');
     var date = options.date || localDay();
     if (!Number.isFinite(dayNumber(date))) throw new Error('A valid practice date is required.');
-    var count = clamp(Math.floor(Number(options.count)) || (tier === 'stretch' ? 3 : 10), 1, 25);
+    var count = balancedPracticeCount(options.count, tier === 'stretch' ? 4 : 10);
     var target = resolvePracticeTarget(bank, state);
     var history = histories(bank, state), summary = summarize(bank, state, date), stats = new Map(summary.topicStats.map(function (stat) { return [stat.topic, stat]; }));
-    var pool = arrayBank(bank).filter(function (q) { return questionInPracticeTarget(q, target) && answerOf(q.answer) && (tier === 'all' ? practiceTierOf(q) !== 'stretch' : practiceTierOf(q) === tier) && (!topic || topic === 'all' || topicOf(q) === topic); });
+    var pool = arrayBank(bank).filter(function (q) { return questionInPracticeTarget(q, target) && answerOf(q.answer) && eligibleForTier(q, tier) && (!topic || topic === 'all' || topicOf(q) === topic); });
+    var quota = Math.min(count / 2, pool.filter(isGpt).length, pool.filter(isAmc10).length);
     var seenToday = new Set(history.attempts.filter(function (event) { return event.date === date; }).map(function (event) { return event.id; }));
-    var selected = [], used = new Set(), topicUse = {}, reasons = {};
+    var selected = [], used = new Set(), topicUse = {}, reasons = {}, taken = { GPT: 0, AMC10: 0 };
+    var anchor = options.includeId === undefined ? null : pool.find(function (q) { return q.id === options.includeId; });
+    var unavailableAnchor = options.includeId !== undefined && !anchor;
     function rank(q) {
       var events = history.byQuestion.get(q.id), stat = stats.get(topicOf(q)), last = events && events[events.length - 1];
       var exposure = seenToday.has(q.id) ? -200 : (!events ? 100 : (!successfulRecall(last) ? 50 : 0));
       var need = stat.uniqueAttempted ? 1 - (stat.adaptiveCorrect + 1) / (stat.uniqueAttempted + 2) : 0.56;
       return exposure + 50 * need - 20 * (topicUse[topicOf(q)] || 0) + (hash(date + '|' + tier + '|' + q.id) % 1000) / 1000;
     }
-    while (selected.length < count) {
-      var remaining = pool.filter(function (q) { return !used.has(q.id); });
+    function add(q, chosenAnchor) {
+      used.add(q.id); taken[contestOf(q)]++; selected.push(q.id); topicUse[topicOf(q)] = (topicUse[topicOf(q)] || 0) + 1;
+      reasons[q.id] = (chosenAnchor ? 'Your chosen question · ' : tier === 'stretch' ? 'Stretch practice · ' : 'Targeted practice · ') + topicOf(q);
+    }
+    if (unavailableAnchor) quota = 0;
+    if (anchor && quota) add(anchor, true);
+    while (selected.length < quota * 2) {
+      var remaining = pool.filter(function (q) { return !used.has(q.id) && taken[contestOf(q)] < quota; });
       if (!remaining.length) break;
       remaining.sort(function (a, b) { return rank(b) - rank(a) || a.id.localeCompare(b.id); });
-      var q = remaining[0]; used.add(q.id); selected.push(q.id); topicUse[topicOf(q)] = (topicUse[topicOf(q)] || 0) + 1;
-      reasons[q.id] = (tier === 'stretch' ? 'Stretch practice · ' : tier === 'bridge' ? 'Bridge practice · ' : tier === 'foundation' ? 'Foundation practice · ' : tier === 'core' ? 'Core practice · ' : 'Targeted practice · ') + topicOf(q);
+      add(remaining[0], false);
     }
-    return { date: date, tier: tier, questionIds: selected, reasons: reasons, count: selected.length, practiceTargetId: target.id, practiceTargetMode: target.mode, summary: selected.length ? selected.length + ' AMC 10 ' + (tier === 'all' ? 'practice' : tier) + ' questions within ' + target.label + ', with untried questions prioritized.' : 'No questions match this selection within ' + target.label + ' (AMC 10 #' + target.amc10Min + '–' + target.amc10Max + '). Choose another level or change your target in Settings.' };
+    selected = interleaveSources(selected, questionMap);
+    var counts = sourceCounts(selected, questionMap);
+    var description = unavailableAnchor ? 'That question does not match the current target, topic, or practice level. Change the selection or target in Settings.' : !selected.length ? 'A 50/50 practice set needs a GPT-generated and an AMC 10 question in this selection. No matching pair is available within ' + target.label + '. Choose all topics, another level, or change the target in Settings.' : counts.gptCount + ' GPT-generated + ' + counts.amc10Count + ' AMC 10 ' + (tier === 'stretch' ? 'stretch ' : '') + 'questions within ' + target.label + ', with untried questions prioritized.' + (selected.length < count ? ' The set is shorter to keep the sources evenly balanced.' : '');
+    return Object.assign({ date: date, tier: tier, questionIds: selected, reasons: reasons, count: selected.length, requestedCount: count, practiceTargetId: target.id, practiceTargetMode: target.mode, summary: description }, counts);
   }
 
   function plainObject(value) { return value !== null && typeof value === 'object' && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null); }
@@ -465,6 +535,15 @@
     value.questionIds.forEach(function (id) {
       if (typeof id !== 'string' || id.length > 120 || (knownQuestions && !knownQuestions.has(id))) throw new Error('A session refers to a question outside this archive.');
     });
+    if ((value.kind === 'placement' || value.kind === 'year') && value.questionIds.some(function (id) { return isGpt(knownQuestions ? knownQuestions.get(id) : { id: id }); })) throw new Error('GPT-generated questions must be labeled as mock or practice, not as an official AMC 8 test.');
+    if (value.kind === 'mock') {
+      if (!Number.isInteger(value.mockNumber) || value.mockNumber < 1 || value.mockNumber > 15 || value.questionIds.length !== 25) throw new Error('A GPT-generated mock session needs a valid mock number and all 25 questions.');
+      var prefix = 'amc8-original-' + String(value.mockNumber).padStart(2, '0') + '-';
+      if (value.questionIds.some(function (id, index) {
+        var q = knownQuestions && knownQuestions.get(id);
+        return id !== prefix + String(index + 1).padStart(2, '0') || (q && (!isGpt(q) || q.mockNumber !== value.mockNumber || q.number !== index + 1));
+      })) throw new Error('A GPT-generated mock must keep all 25 questions from the same mock in order.');
+    }
     if (!plainObject(value.answers || {})) throw new Error('Session answers must be an object.');
     var answers = {}, questionSeconds = {};
     Object.keys(value.answers || {}).forEach(function (id) {
@@ -502,6 +581,7 @@
       timed: value.timed !== false
     };
     if (guesses !== undefined) result.guesses = guesses;
+    if (value.kind === 'mock') result.mockNumber = value.mockNumber;
     if (own(value, 'timerVersion')) {
       if (value.timerVersion !== 2) throw new Error('A session timer version is invalid.');
       result.timerVersion = value.timerVersion;
@@ -585,14 +665,14 @@
         var reasons = {};
         plan.questionIds.forEach(function (id) { if (plan.reasons && typeof plan.reasons[id] === 'string') reasons[id] = plan.reasons[id].slice(0, 200); });
         result.dailyPlans[date] = { date: date, questionIds: plan.questionIds.slice(), reasons: reasons, targetBand: clamp(Number(plan.targetBand) || 2, 1, 5), count: plan.questionIds.length, summary: typeof plan.summary === 'string' ? plan.summary.slice(0, 600) : '' };
-        ['newCount', 'reviewCount'].forEach(function (key) { if (Number.isInteger(plan[key]) && plan[key] >= 0 && plan[key] <= 25) result.dailyPlans[date][key] = plan[key]; });
+        ['newCount', 'reviewCount', 'gptCount', 'amc10Count', 'requestedCount'].forEach(function (key) { if (Number.isInteger(plan[key]) && plan[key] >= 0 && plan[key] <= 25) result.dailyPlans[date][key] = plan[key]; });
         ['recentPapersReserved', 'placementRecommended'].forEach(function (key) { if (typeof plan[key] === 'boolean') result.dailyPlans[date][key] = plan[key]; });
         if (Number.isInteger(plan.policyVersion) && plan.policyVersion >= 1 && plan.policyVersion <= 1000) result.dailyPlans[date].policyVersion = plan.policyVersion;
         if (typeof plan.policySignature === 'string' && /^[A-Za-z0-9|.-]{1,200}$/.test(plan.policySignature)) result.dailyPlans[date].policySignature = plan.policySignature;
         if (findPracticeTarget(plan.practiceTargetId)) result.dailyPlans[date].practiceTargetId = plan.practiceTargetId;
         if (plan.practiceTargetMode === 'auto' || plan.practiceTargetMode === 'manual') result.dailyPlans[date].practiceTargetMode = plan.practiceTargetMode;
       });
-      if (!plainObject(raw.notes || {}) || Object.keys(raw.notes || {}).length > 1000) throw new Error('The notes list is invalid.');
+      if (!plainObject(raw.notes || {}) || Object.keys(raw.notes || {}).length > Math.max(1000, questions.size)) throw new Error('The notes list is invalid.');
       Object.keys(raw.notes || {}).forEach(function (id) {
         if (!questions.has(id)) throw new Error('A note refers to a question outside this archive.');
         var note = raw.notes[id];
@@ -615,11 +695,17 @@
       if (!q || typeof q.id !== 'string' || !q.id) { errors.push('Question ' + (index + 1) + ' has no ID.'); return; }
       if (identifiers.has(q.id)) errors.push('Duplicate ID: ' + q.id);
       identifiers.add(q.id);
-      if (!Number.isInteger(q.year) || !Number.isInteger(q.number) || q.number < 1 || q.number > 25) errors.push('Invalid source year/number: ' + q.id);
-      var position = contestOf(q) + '/' + String(isAmc10(q) ? (q.exam || q.paperId || q.year) : q.year) + '/' + String(q.number);
+      if (!Number.isInteger(q.number) || q.number < 1 || q.number > 25 || (!isGpt(q) && !Number.isInteger(q.year))) errors.push('Invalid source year/number: ' + q.id);
+      var position = contestOf(q) + '/' + String(isGpt(q) ? q.mockNumber : isAmc10(q) ? (q.exam || q.paperId || q.year) : q.year) + '/' + String(q.number);
       if (positions.has(position)) errors.push('Duplicate source position: ' + position);
       positions.add(position);
-      if (!isAmc8(q) && !isAmc10(q)) errors.push('Unknown contest: ' + q.id);
+      if (!isAmc8(q) && !isAmc10(q) && !isGpt(q)) errors.push('Unknown contest: ' + q.id);
+      if (isGpt(q)) {
+        if (!Number.isInteger(q.mockNumber) || q.mockNumber < 1 || q.mockNumber > 15 || q.id !== 'amc8-original-' + String(q.mockNumber).padStart(2, '0') + '-' + String(q.number).padStart(2, '0')) errors.push('Invalid GPT-generated mock position: ' + q.id);
+        if (q.contest !== 'GPT' || q.generated !== true || q.sourceType !== 'gpt-generated' || q.sourceLabel !== 'GPT-generated') errors.push('Missing GPT-generated source label: ' + q.id);
+        if (typeof q.statement !== 'string' || !q.statement.trim() || typeof q.solution !== 'string' || !q.solution.trim() || !Array.isArray(q.choices) || q.choices.length !== 5 || q.choices.some(function (choice) { return typeof choice !== 'string' || !choice.trim(); }) || new Set(q.choices).size !== 5) errors.push('Invalid GPT-generated question content: ' + q.id);
+        if (q.practiceTier !== practiceTierOf(q) || q.stretchEligible !== (q.number >= 21)) errors.push('Invalid GPT-generated practice tier: ' + q.id);
+      }
       if (isAmc10(q) && (q.number > 18 || ['foundation', 'bridge', 'core', 'stretch'].indexOf(q.practiceTier) < 0)) errors.push('Invalid practice tier or position: ' + q.id);
       if (isAmc10(q)) {
         var expectedTier = q.number < 8 ? 'foundation' : q.number < 10 ? 'bridge' : q.number <= 15 ? 'core' : 'stretch';
@@ -633,11 +719,11 @@
   }
 
   return {
-    version: '3.0.0', TOPICS: TOPICS.slice(), defaultState: defaultState,
+    version: '4.0.0', TOPICS: TOPICS.slice(), defaultState: defaultState,
     PRACTICE_TARGETS: clone(PRACTICE_TARGETS), recommendPracticeTarget: recommendPracticeTarget,
     resolvePracticeTarget: resolvePracticeTarget, questionInPracticeTarget: questionInPracticeTarget,
-    buildPlacement: buildPlacement, buildFullPaper: buildFullPaper, buildDailyPlan: buildDailyPlan, buildPracticeSet: buildPracticeSet,
-    isAmc8: isAmc8, isAmc10: isAmc10, practiceTierOf: practiceTierOf, questionLabel: questionLabel,
+    buildPlacement: buildPlacement, buildFullPaper: buildFullPaper, buildMockPaper: buildMockPaper, buildDailyPlan: buildDailyPlan, buildPracticeSet: buildPracticeSet,
+    isAmc8: isAmc8, isAmc10: isAmc10, isGpt: isGpt, practiceTierOf: practiceTierOf, questionLabel: questionLabel, balancedPracticeCount: balancedPracticeCount,
     scoreSession: scoreSession, summarize: summarize, recordSession: recordSession,
     validateImport: validateImport, validateBank: validateBank, localDay: localDay
   };

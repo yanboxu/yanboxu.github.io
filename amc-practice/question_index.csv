@@ -1,0 +1,376 @@
+ID,Year,Original question,Answer,Study topic,Position band,Concepts,Paper URL,Solution URL
+amc8-2026-01,2026,1,A,Arithmetic,1,whole number operations; pairing and grouping,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/1
+amc8-2026-02,2026,2,C,Counting & Probability,1,basic counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/2
+amc8-2026-03,2026,3,D,Geometry,1,perimeter; Pythagorean Triple,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/3
+amc8-2026-04,2026,4,E,Arithmetic,1,percentage,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/4
+amc8-2026-05,2026,5,B,Algebra,1,distance rate and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/5
+amc8-2026-06,2026,6,E,Geometry,2,area; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/6
+amc8-2026-07,2026,7,C,Arithmetic,2,fraction; ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/7
+amc8-2026-08,2026,8,D,Arithmetic,2,percentage; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/8
+amc8-2026-09,2026,9,B,Arithmetic,2,radical,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/9
+amc8-2026-10,2026,10,A,Logic & Data,2,logical deduction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/10
+amc8-2026-11,2026,11,B,Geometry,3,arc; circumference,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/11
+amc8-2026-12,2026,12,D,Logic & Data,3,logical deduction; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/12
+amc8-2026-13,2026,13,A,Geometry,3,Pythagorean Theorem; square (geometry),https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/13
+amc8-2026-14,2026,14,B,Algebra,3,arithmetic sequence; system of equations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/14
+amc8-2026-15,2026,15,A,Geometry,3,cube geometry; 3D geometry; graph theory,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/15
+amc8-2026-16,2026,16,D,Arithmetic,4,divisibility; digits,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/16
+amc8-2026-17,2026,17,A,Counting & Probability,4,arrangements with restrictions; permutations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/17
+amc8-2026-18,2026,18,B,Algebra,4,arithmetic sequence; divisibility; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/18
+amc8-2026-19,2026,19,D,Algebra,4,distance rate and time; ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/19
+amc8-2026-20,2026,20,D,Counting & Probability,4,partitions and compositions; combinations; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/20
+amc8-2026-21,2026,21,B,Counting & Probability,5,random walk; basic probability,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/21
+amc8-2026-22,2026,22,A,Counting & Probability,5,median (data); pigeonhole principle; extremal argument,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/22
+amc8-2026-23,2026,23,C,Geometry,5,perimeter; circumference; trapezoid,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/23
+amc8-2026-24,2026,24,E,Arithmetic,5,factorial; divisibility,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/24
+amc8-2026-25,2026,25,E,Geometry,5,equiangular polygon; equilateral triangle; systematic listing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2026-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2026/25
+amc8-2025-01,2025,1,B,Geometry,1,area; symmetry,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/1
+amc8-2025-02,2025,2,B,Arithmetic,1,place value,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/2
+amc8-2025-03,2025,3,C,Arithmetic,1,ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/3
+amc8-2025-04,2025,4,B,Algebra,1,arithmetic sequence,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/4
+amc8-2025-05,2025,5,C,Geometry,1,coordinate geometry; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/5
+amc8-2025-06,2025,6,C,Arithmetic,2,divisibility,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/6
+amc8-2025-07,2025,7,D,Logic & Data,2,data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/7
+amc8-2025-08,2025,8,A,Geometry,2,net (3D geometry); surface area; volume,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/8
+amc8-2025-09,2025,9,B,Logic & Data,2,mean; arithmetic sequence,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/9
+amc8-2025-10,2025,10,D,Counting & Probability,2,transformation; area; inclusion-exclusion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/10
+amc8-2025-11,2025,11,C,Geometry,3,tiling; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/11
+amc8-2025-12,2025,12,C,Geometry,3,circle area; Pythagorean Theorem; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/12
+amc8-2025-13,2025,13,A,Logic & Data,3,modular arithmetic; data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/13
+amc8-2025-14,2025,14,E,Logic & Data,3,mean; median (data),https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/14
+amc8-2025-15,2025,15,C,Arithmetic,3,pairing and grouping; extremal argument,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/15
+amc8-2025-16,2025,16,C,Counting & Probability,4,bijection; pairing and grouping,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/16
+amc8-2025-17,2025,17,D,Arithmetic,4,fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/17
+amc8-2025-18,2025,18,B,Geometry,4,"similarity; power scaling of length, area, and volume",https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/18
+amc8-2025-19,2025,19,D,Algebra,4,relative speed; distance rate and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/19
+amc8-2025-20,2025,20,A,Arithmetic,4,ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/20
+amc8-2025-21,2025,21,A,Logic & Data,5,graph theory; casework; logical deduction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/21
+amc8-2025-22,2025,22,D,Counting & Probability,5,factor counting; bijection,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/22
+amc8-2025-23,2025,23,B,Algebra,5,difference of squares; prime,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/23
+amc8-2025-24,2025,24,E,Geometry,5,trapezoid; equilateral triangle; Diophantine Equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/24
+amc8-2025-25,2025,25,B,Counting & Probability,5,lattice paths; symmetry; combinations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2025-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2025/25
+amc8-2024-01,2024,1,B,Arithmetic,1,units digit; place value,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/1
+amc8-2024-02,2024,2,C,Arithmetic,1,fraction; decimal,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/2
+amc8-2024-03,2024,3,E,Geometry,1,area decomposition; square (geometry),https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/3
+amc8-2024-04,2024,4,E,Arithmetic,1,pairing and grouping; perfect square,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/4
+amc8-2024-05,2024,5,B,Counting & Probability,1,dice (probability); divisibility; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/5
+amc8-2024-06,2024,6,D,Geometry,2,arc; bounding to limit cases,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/6
+amc8-2024-07,2024,7,E,Geometry,2,tiling; parity; extremal argument,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/7
+amc8-2024-08,2024,8,D,Counting & Probability,2,tree diagram; systematic listing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/8
+amc8-2024-09,2024,9,E,Arithmetic,2,ratio and proportion; divisibility,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/9
+amc8-2024-10,2024,10,B,Algebra,2,arithmetic sequence; decimal; estimation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/10
+amc8-2024-11,2024,11,D,Geometry,3,coordinate geometry; triangle area; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/11
+amc8-2024-12,2024,12,E,Algebra,3,linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/12
+amc8-2024-13,2024,13,B,Counting & Probability,3,Catalan Number; systematic listing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/13
+amc8-2024-14,2024,14,A,Logic & Data,3,graph theory,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/14
+amc8-2024-15,2024,15,C,Arithmetic,3,cryptarithm; place value; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/15
+amc8-2024-16,2024,16,D,Arithmetic,4,divisibility; optimization; extremal argument,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/16
+amc8-2024-17,2024,17,E,Counting & Probability,4,casework; basic counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/17
+amc8-2024-18,2024,18,A,Geometry,4,annulus; sector; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/18
+amc8-2024-19,2024,19,C,Counting & Probability,4,inclusion-exclusion; optimization; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/19
+amc8-2024-20,2024,20,D,Geometry,4,cube geometry; equilateral triangle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/20
+amc8-2024-21,2024,21,E,Algebra,5,ratio and proportion; linear equation; substitution,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/21
+amc8-2024-22,2024,22,B,Geometry,5,circumference; estimation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/22
+amc8-2024-23,2024,23,C,Geometry,5,lattice point,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/23
+amc8-2024-24,2024,24,B,Counting & Probability,5,special right triangle; area; inclusion-exclusion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/24
+amc8-2024-25,2024,25,C,Counting & Probability,5,basic probability; complementary counting; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2024-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2024/25
+amc8-2023-01,2023,1,D,Arithmetic,1,order of operations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/1
+amc8-2023-02,2023,2,E,Geometry,1,paper folding; symmetry,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/2
+amc8-2023-03,2023,3,B,Algebra,1,substitution; decimal; estimation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/3
+amc8-2023-04,2023,4,D,Algebra,1,prime; pattern recognition,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/4
+amc8-2023-05,2023,5,B,Arithmetic,1,ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/5
+amc8-2023-06,2023,6,C,Arithmetic,2,exponent; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/6
+amc8-2023-07,2023,7,B,Geometry,2,coordinate geometry; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/7
+amc8-2023-08,2023,8,A,Logic & Data,2,logical deduction; parity,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/8
+amc8-2023-09,2023,9,B,Logic & Data,2,data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/9
+amc8-2023-10,2023,10,D,Arithmetic,2,fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/10
+amc8-2023-11,2023,11,C,Algebra,3,distance rate and time; estimation; unit conversion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/11
+amc8-2023-12,2023,12,B,Geometry,3,circle area; area ratio,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/12
+amc8-2023-13,2023,13,D,Arithmetic,3,fraction; ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/13
+amc8-2023-14,2023,14,E,Arithmetic,3,optimization; modular arithmetic,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/14
+amc8-2023-15,2023,15,B,Algebra,3,distance rate and time; unit conversion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/15
+amc8-2023-16,2023,16,C,Algebra,4,pattern recognition; modular arithmetic,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/16
+amc8-2023-17,2023,17,A,Geometry,4,net (3D geometry); polyhedron,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/17
+amc8-2023-18,2023,18,D,Arithmetic,4,divisibility; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/18
+amc8-2023-19,2023,19,C,Geometry,4,area ratio; similarity,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/19
+amc8-2023-20,2023,20,D,Logic & Data,4,range; median (data); mode; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/20
+amc8-2023-21,2023,21,C,Counting & Probability,5,partitions and compositions; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/21
+amc8-2023-22,2023,22,D,Algebra,5,recursion; prime factorization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/22
+amc8-2023-23,2023,23,C,Counting & Probability,5,basic probability; multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/23
+amc8-2023-24,2023,24,A,Geometry,5,similarity; area ratio,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/24
+amc8-2023-25,2023,25,A,Algebra,5,arithmetic sequence; bounding to limit cases; digits,https://live.poshenloh.com/images/past-contests/pdf/amc8-2023-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2023/25
+amc8-2022-01,2022,1,A,Geometry,1,area decomposition; square (geometry),https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/1
+amc8-2022-02,2022,2,D,Algebra,1,custom operation; order of operations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/2
+amc8-2022-03,2022,3,E,Arithmetic,1,factor; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/3
+amc8-2022-04,2022,4,E,Geometry,1,reflection (geometry); transformation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/4
+amc8-2022-05,2022,5,C,Algebra,1,ages; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/5
+amc8-2022-06,2022,6,C,Algebra,2,arithmetic sequence; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/6
+amc8-2022-07,2022,7,B,Algebra,2,unit conversion; rate,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/7
+amc8-2022-08,2022,8,B,Algebra,2,telescoping; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/8
+amc8-2022-09,2022,9,B,Algebra,2,geometric sequence,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/9
+amc8-2022-10,2022,10,E,Logic & Data,2,data and graph interpretation; distance rate and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/10
+amc8-2022-11,2022,11,D,Counting & Probability,3,invariant; fencepost counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/11
+amc8-2022-12,2022,12,B,Counting & Probability,3,basic probability; perfect square,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/12
+amc8-2022-13,2022,13,D,Counting & Probability,3,linear equation; counting integers in a range,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/13
+amc8-2022-14,2022,14,D,Counting & Probability,3,arrangements with restrictions; permutations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/14
+amc8-2022-15,2022,15,C,Logic & Data,3,data and graph interpretation; slope; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/15
+amc8-2022-16,2022,16,B,Logic & Data,4,mean; system of equations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/16
+amc8-2022-17,2022,17,B,Arithmetic,4,factorial; units digit,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/17
+amc8-2022-18,2022,18,C,Geometry,4,coordinate geometry; parallelogram; midpoint,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/18
+amc8-2022-19,2022,19,C,Logic & Data,4,median (data); data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/19
+amc8-2022-20,2022,20,D,Logic & Data,4,magic square; inequality,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/20
+amc8-2022-21,2022,21,C,Algebra,5,percentage; inequality,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/21
+amc8-2022-22,2022,22,A,Logic & Data,5,process simulation; distance rate and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/22
+amc8-2022-23,2022,23,D,Geometry,5,casework; symmetry,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/23
+amc8-2022-24,2022,24,C,Geometry,5,net (3D geometry); volume,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/24
+amc8-2022-25,2022,25,E,Counting & Probability,5,basic probability; complementary counting; multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2022-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2022/25
+amc8-2020-01,2020,1,E,Arithmetic,1,ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/1
+amc8-2020-02,2020,2,C,Logic & Data,1,mean; money,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/2
+amc8-2020-03,2020,3,D,Geometry,1,area; rate,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/3
+amc8-2020-04,2020,4,B,Algebra,1,arithmetic sequence; pattern recognition,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/4
+amc8-2020-05,2020,5,C,Arithmetic,1,fraction; percentage,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/5
+amc8-2020-06,2020,6,A,Logic & Data,2,logical deduction; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/6
+amc8-2020-07,2020,7,C,Counting & Probability,2,digits; combinations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/7
+amc8-2020-08,2020,8,C,Algebra,2,linear equation; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/8
+amc8-2020-09,2020,9,D,Geometry,2,cube geometry; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/9
+amc8-2020-10,2020,10,C,Counting & Probability,2,arrangements with restrictions; multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/10
+amc8-2020-11,2020,11,E,Logic & Data,3,distance rate and time; data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/11
+amc8-2020-12,2020,12,A,Arithmetic,3,factorial,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/12
+amc8-2020-13,2020,13,B,Counting & Probability,3,basic probability; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/13
+amc8-2020-14,2020,14,D,Logic & Data,3,mean; data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/14
+amc8-2020-15,2020,15,C,Arithmetic,3,percentage; ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/15
+amc8-2020-16,2020,16,E,Counting & Probability,4,double counting; summation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/16
+amc8-2020-17,2020,17,B,Counting & Probability,4,factor counting; prime factorization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/17
+amc8-2020-18,2020,18,A,Geometry,4,circle; Pythagorean Theorem; rectangle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/18
+amc8-2020-19,2020,19,B,Arithmetic,4,divisibility; digits,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/19
+amc8-2020-20,2020,20,B,Logic & Data,4,casework; mean,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/20
+amc8-2020-21,2020,21,A,Counting & Probability,5,lattice paths; Pascal’s Triangle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/21
+amc8-2020-22,2020,22,E,Counting & Probability,5,work backwards; tree diagram,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/22
+amc8-2020-23,2020,23,B,Counting & Probability,5,inclusion-exclusion; multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/23
+amc8-2020-24,2020,24,A,Geometry,5,area ratio; square (geometry),https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/24
+amc8-2020-25,2020,25,A,Geometry,5,system of equations; rectangle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2020-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2020/25
+amc8-2019-01,2019,1,D,Arithmetic,1,money; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/1
+amc8-2019-02,2019,2,E,Geometry,1,rectangle; area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/2
+amc8-2019-03,2019,3,E,Arithmetic,1,fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/3
+amc8-2019-04,2019,4,D,Geometry,1,rhombus; Pythagorean Theorem,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/4
+amc8-2019-05,2019,5,B,Logic & Data,1,data and graph interpretation; distance rate and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/5
+amc8-2019-06,2019,6,C,Counting & Probability,2,basic probability; symmetry,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/6
+amc8-2019-07,2019,7,A,Logic & Data,2,mean; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/7
+amc8-2019-08,2019,8,E,Arithmetic,2,percentage,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/8
+amc8-2019-09,2019,9,B,Geometry,2,cylinder; volume,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/9
+amc8-2019-10,2019,10,B,Logic & Data,2,mean; median (data),https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/10
+amc8-2019-11,2019,11,D,Counting & Probability,3,inclusion-exclusion; Venn Diagram,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/11
+amc8-2019-12,2019,12,A,Geometry,3,cube geometry; logical deduction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/12
+amc8-2019-13,2019,13,A,Arithmetic,3,palindrome; divisibility,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/13
+amc8-2019-14,2019,14,C,Arithmetic,3,date and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/14
+amc8-2019-15,2019,15,B,Counting & Probability,3,conditional probability,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/15
+amc8-2019-16,2019,16,D,Algebra,4,distance rate and time; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/16
+amc8-2019-17,2019,17,B,Algebra,4,telescoping; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/17
+amc8-2019-18,2019,18,C,Counting & Probability,4,dice (probability); parity,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/18
+amc8-2019-19,2019,19,C,Arithmetic,4,optimization; extremal argument,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/19
+amc8-2019-20,2019,20,D,Arithmetic,4,perfect square,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/20
+amc8-2019-21,2019,21,E,Geometry,5,coordinate geometry; triangle area; system of equations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/21
+amc8-2019-22,2019,22,E,Algebra,5,percentage; difference of squares,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/22
+amc8-2019-23,2019,23,B,Algebra,5,divisibility; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/23
+amc8-2019-24,2019,24,B,Geometry,5,area ratio; triangle area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/24
+amc8-2019-25,2019,25,C,Counting & Probability,5,partitions and compositions; pairing and grouping,https://live.poshenloh.com/images/past-contests/pdf/amc8-2019-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2019/25
+amc8-2018-01,2018,1,A,Arithmetic,1,ratio and proportion; estimation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/1
+amc8-2018-02,2018,2,D,Algebra,1,telescoping; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/2
+amc8-2018-03,2018,3,D,Logic & Data,1,divisibility; digits; process simulation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/3
+amc8-2018-04,2018,4,C,Geometry,1,area decomposition; triangle area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/4
+amc8-2018-05,2018,5,E,Algebra,1,arithmetic sequence; pairing and grouping,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/5
+amc8-2018-06,2018,6,C,Algebra,2,distance rate and time; unit conversion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/6
+amc8-2018-07,2018,7,B,Arithmetic,2,divisibility; modular arithmetic,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/7
+amc8-2018-08,2018,8,C,Logic & Data,2,mean; data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/8
+amc8-2018-09,2018,9,B,Geometry,2,tiling; area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/9
+amc8-2018-10,2018,10,C,Logic & Data,2,harmonic mean; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/10
+amc8-2018-11,2018,11,C,Counting & Probability,3,basic probability; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/11
+amc8-2018-12,2018,12,B,Arithmetic,3,clock; ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/12
+amc8-2018-13,2018,13,A,Logic & Data,3,mean; bounding to limit cases,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/13
+amc8-2018-14,2018,14,D,Arithmetic,3,digits; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/14
+amc8-2018-15,2018,15,D,Geometry,3,"circle area; power scaling of length, area, and volume",https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/15
+amc8-2018-16,2018,16,C,Counting & Probability,4,permutations; arrangements with restrictions,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/16
+amc8-2018-17,2018,17,A,Algebra,4,distance rate and time; ratio and proportion; unit conversion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/17
+amc8-2018-18,2018,18,E,Counting & Probability,4,prime factorization; factor counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/18
+amc8-2018-19,2018,19,C,Counting & Probability,4,parity; multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/19
+amc8-2018-20,2018,20,A,Geometry,4,similarity; area ratio,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/20
+amc8-2018-21,2018,21,E,Counting & Probability,5,Chinese Remainder Theorem; least common multiple; counting integers in a range,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/21
+amc8-2018-22,2018,22,B,Geometry,5,similarity; square (geometry); area ratio,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/22
+amc8-2018-23,2018,23,D,Counting & Probability,5,complementary counting; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/23
+amc8-2018-24,2018,24,C,Geometry,5,cube geometry; rhombus; Pythagorean Theorem,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/24
+amc8-2018-25,2018,25,E,Counting & Probability,5,perfect power; counting integers in a range,https://live.poshenloh.com/images/past-contests/pdf/amc8-2018-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2018/25
+amc8-2017-01,2017,1,A,Arithmetic,1,order of operations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/1
+amc8-2017-02,2017,2,E,Logic & Data,1,percentage; data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/2
+amc8-2017-03,2017,3,C,Arithmetic,1,radical,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/3
+amc8-2017-04,2017,4,D,Arithmetic,1,estimation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/4
+amc8-2017-05,2017,5,B,Arithmetic,1,factorial,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/5
+amc8-2017-06,2017,6,D,Geometry,2,angle sum; ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/6
+amc8-2017-07,2017,7,A,Arithmetic,2,prime factorization; place value,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/7
+amc8-2017-08,2017,8,D,Logic & Data,2,logical deduction; divisibility,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/8
+amc8-2017-09,2017,9,D,Arithmetic,2,fraction; least common multiple,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/9
+amc8-2017-10,2017,10,C,Counting & Probability,2,basic probability; combinations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/10
+amc8-2017-11,2017,11,C,Geometry,3,diagonal; perfect square,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/11
+amc8-2017-12,2017,12,D,Arithmetic,3,least common multiple; modular arithmetic,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/12
+amc8-2017-13,2017,13,B,Logic & Data,3,logical deduction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/13
+amc8-2017-14,2017,14,C,Arithmetic,3,percentage,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/14
+amc8-2017-15,2017,15,D,Counting & Probability,3,multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/15
+amc8-2017-16,2017,16,D,Geometry,4,area ratio; perimeter,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/16
+amc8-2017-17,2017,17,C,Algebra,4,system of equations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/17
+amc8-2017-18,2017,18,B,Geometry,4,Pythagorean Theorem; Pythagorean Triple; area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/18
+amc8-2017-19,2017,19,D,Arithmetic,4,factorial; divisibility,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/19
+amc8-2017-20,2017,20,B,Counting & Probability,4,basic probability; multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/20
+amc8-2017-21,2017,21,A,Algebra,5,absolute value; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/21
+amc8-2017-22,2017,22,D,Geometry,5,tangent line; area decomposition; Pythagorean Theorem,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/22
+amc8-2017-23,2017,23,C,Algebra,5,factor; arithmetic sequence,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/23
+amc8-2017-24,2017,24,D,Arithmetic,5,least common multiple; date and time; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/24
+amc8-2017-25,2017,25,B,Geometry,5,equilateral triangle; sector; area decomposition,https://live.poshenloh.com/images/past-contests/pdf/amc8-2017-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2017/25
+amc8-2016-01,2016,1,C,Arithmetic,1,unit conversion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/1
+amc8-2016-02,2016,2,A,Geometry,1,triangle area; midpoint,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/2
+amc8-2016-03,2016,3,A,Logic & Data,1,mean,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/3
+amc8-2016-04,2016,4,B,Algebra,1,rate; unit conversion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/4
+amc8-2016-05,2016,5,E,Arithmetic,1,modular arithmetic; systematic listing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/5
+amc8-2016-06,2016,6,B,Logic & Data,2,median (data); data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/6
+amc8-2016-07,2016,7,B,Arithmetic,2,perfect square; exponent,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/7
+amc8-2016-08,2016,8,C,Arithmetic,2,pairing and grouping; whole number operations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/8
+amc8-2016-09,2016,9,B,Arithmetic,2,prime factorization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/9
+amc8-2016-10,2016,10,D,Algebra,2,custom operation; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/10
+amc8-2016-11,2016,11,B,Arithmetic,3,digits; place value,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/11
+amc8-2016-12,2016,12,B,Arithmetic,3,fraction; ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/12
+amc8-2016-13,2016,13,D,Counting & Probability,3,basic probability; counting pairs,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/13
+amc8-2016-14,2016,14,A,Algebra,3,rate,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/14
+amc8-2016-15,2016,15,C,Algebra,3,difference of squares; power of 2,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/15
+amc8-2016-16,2016,16,D,Algebra,4,relative speed; distance rate and time; ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/16
+amc8-2016-17,2016,17,D,Counting & Probability,4,multiplication principle; complementary counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/17
+amc8-2016-18,2016,18,C,Counting & Probability,4,basic counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/18
+amc8-2016-19,2016,19,E,Logic & Data,4,arithmetic sequence; mean,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/19
+amc8-2016-20,2016,20,A,Arithmetic,4,least common multiple; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/20
+amc8-2016-21,2016,21,B,Counting & Probability,5,basic probability; symmetry,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/21
+amc8-2016-22,2016,22,C,Geometry,5,similarity; triangle area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/22
+amc8-2016-23,2016,23,C,Geometry,5,equilateral triangle; isosceles triangle; angle chasing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/23
+amc8-2016-24,2016,24,A,Arithmetic,5,divisibility; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/24
+amc8-2016-25,2016,25,B,Geometry,5,triangle area; Pythagorean Theorem,https://live.poshenloh.com/images/past-contests/pdf/amc8-2016-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2016/25
+amc8-2015-01,2015,1,A,Geometry,1,unit conversion; area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/1
+amc8-2015-02,2015,2,D,Geometry,1,regular polygon; area decomposition,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/2
+amc8-2015-03,2015,3,D,Algebra,1,distance rate and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/3
+amc8-2015-04,2015,4,E,Counting & Probability,1,permutations; multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/4
+amc8-2015-05,2015,5,A,Logic & Data,1,range,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/5
+amc8-2015-06,2015,6,B,Geometry,2,isosceles triangle; Pythagorean Theorem; triangle area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/6
+amc8-2015-07,2015,7,E,Counting & Probability,2,complementary probability; parity,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/7
+amc8-2015-08,2015,8,D,Geometry,2,triangle inequality; perimeter,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/8
+amc8-2015-09,2015,9,D,Algebra,2,arithmetic sequence; summation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/9
+amc8-2015-10,2015,10,B,Counting & Probability,2,multiplication principle; digits,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/10
+amc8-2015-11,2015,11,B,Counting & Probability,3,basic probability; multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/11
+amc8-2015-12,2015,12,C,Counting & Probability,3,cube geometry; counting pairs,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/12
+amc8-2015-13,2015,13,D,Logic & Data,3,mean; systematic listing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/13
+amc8-2015-14,2015,14,D,Algebra,3,divisibility; algebraic manipulation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/14
+amc8-2015-15,2015,15,D,Counting & Probability,3,inclusion-exclusion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/15
+amc8-2015-16,2015,16,B,Arithmetic,4,ratio and proportion; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/16
+amc8-2015-17,2015,17,D,Algebra,4,distance rate and time; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/17
+amc8-2015-18,2015,18,B,Algebra,4,arithmetic sequence,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/18
+amc8-2015-19,2015,19,A,Geometry,4,coordinate geometry; triangle area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/19
+amc8-2015-20,2015,20,D,Arithmetic,4,parity; money,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/20
+amc8-2015-21,2015,21,C,Geometry,5,equiangular polygon; equilateral triangle; triangle area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/21
+amc8-2015-22,2015,22,C,Counting & Probability,5,factor counting; least common multiple; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/22
+amc8-2015-23,2015,23,D,Logic & Data,5,logical deduction; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/23
+amc8-2015-24,2015,24,B,Arithmetic,5,bounding to limit cases; divisibility,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/24
+amc8-2015-25,2015,25,C,Geometry,5,square (geometry); area decomposition,https://live.poshenloh.com/images/past-contests/pdf/amc8-2015-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2015/25
+amc8-2014-01,2014,1,A,Arithmetic,1,order of operations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/1
+amc8-2014-02,2014,2,E,Arithmetic,1,money; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/2
+amc8-2014-03,2014,3,B,Logic & Data,1,mean,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/3
+amc8-2014-04,2014,4,E,Arithmetic,1,prime; parity,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/4
+amc8-2014-05,2014,5,C,Algebra,1,rate; money,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/5
+amc8-2014-06,2014,6,D,Geometry,2,rectangle; area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/6
+amc8-2014-07,2014,7,B,Algebra,2,ratio and proportion; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/7
+amc8-2014-08,2014,8,D,Arithmetic,2,divisibility; digits,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/8
+amc8-2014-09,2014,9,D,Geometry,2,isosceles triangle; angle chasing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/9
+amc8-2014-10,2014,10,A,Algebra,2,ages; date and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/10
+amc8-2014-11,2014,11,A,Counting & Probability,3,lattice paths; complementary counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/11
+amc8-2014-12,2014,12,B,Counting & Probability,3,basic probability; permutations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/12
+amc8-2014-13,2014,13,D,Arithmetic,3,parity,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/13
+amc8-2014-14,2014,14,B,Geometry,3,area; Pythagorean Theorem,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/14
+amc8-2014-15,2014,15,C,Geometry,3,arc; isosceles triangle; angle chasing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/15
+amc8-2014-16,2014,16,B,Counting & Probability,4,basic counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/16
+amc8-2014-17,2014,17,B,Algebra,4,distance rate and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/17
+amc8-2014-18,2014,18,D,Counting & Probability,4,basic probability; counting pairs; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/18
+amc8-2014-19,2014,19,A,Geometry,4,cube geometry; surface area; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/19
+amc8-2014-20,2014,20,B,Geometry,4,sector; area; estimation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/20
+amc8-2014-21,2014,21,A,Arithmetic,5,divisibility; digits,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/21
+amc8-2014-22,2014,22,E,Algebra,5,digits; algebraic manipulation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/22
+amc8-2014-23,2014,23,A,Logic & Data,5,prime; logical deduction; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/23
+amc8-2014-24,2014,24,C,Logic & Data,5,median (data); optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/24
+amc8-2014-25,2014,25,B,Geometry,5,arc; unit conversion; distance rate and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2014-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2014/25
+amc8-2013-01,2013,1,A,Arithmetic,1,divisibility; estimation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/1
+amc8-2013-02,2013,2,D,Arithmetic,1,percentage; money,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/2
+amc8-2013-03,2013,3,E,Algebra,1,summation; pairing and grouping,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/3
+amc8-2013-04,2013,4,C,Arithmetic,1,money,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/4
+amc8-2013-05,2013,5,E,Logic & Data,1,mean; median (data),https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/5
+amc8-2013-06,2013,6,C,Arithmetic,2,work backwards; whole number operations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/6
+amc8-2013-07,2013,7,C,Arithmetic,2,ratio and proportion; estimation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/7
+amc8-2013-08,2013,8,C,Counting & Probability,2,basic probability; systematic listing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/8
+amc8-2013-09,2013,9,C,Algebra,2,power of 2; geometric sequence,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/9
+amc8-2013-10,2013,10,C,Arithmetic,2,prime factorization; greatest common divisor; least common multiple,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/10
+amc8-2013-11,2013,11,D,Algebra,3,distance rate and time; unit conversion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/11
+amc8-2013-12,2013,12,B,Arithmetic,3,percentage,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/12
+amc8-2013-13,2013,13,A,Arithmetic,3,place value; divisibility,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/13
+amc8-2013-14,2013,14,C,Counting & Probability,3,basic probability; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/14
+amc8-2013-15,2013,15,B,Arithmetic,3,exponent,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/15
+amc8-2013-16,2013,16,E,Arithmetic,4,ratio and proportion; least common multiple,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/16
+amc8-2013-17,2013,17,B,Algebra,4,arithmetic sequence; linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/17
+amc8-2013-18,2013,18,B,Geometry,4,volume; rectangular prism,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/18
+amc8-2013-19,2013,19,D,Logic & Data,4,logical deduction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/19
+amc8-2013-20,2013,20,C,Geometry,4,Pythagorean Theorem; circle area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/20
+amc8-2013-21,2013,21,E,Counting & Probability,5,lattice paths; multiplication principle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/21
+amc8-2013-22,2013,22,E,Counting & Probability,5,basic counting; fencepost counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/22
+amc8-2013-23,2013,23,B,Geometry,5,Pythagorean Theorem; circle area; arc,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/23
+amc8-2013-24,2013,24,C,Geometry,5,area decomposition; triangle area,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/24
+amc8-2013-25,2013,25,A,Geometry,5,arc; circumference,https://live.poshenloh.com/images/past-contests/pdf/amc8-2013-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2013/25
+amc8-2012-01,2012,1,E,Arithmetic,1,ratio and proportion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/1
+amc8-2012-02,2012,2,B,Algebra,1,rate; estimation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/2
+amc8-2012-03,2012,3,B,Arithmetic,1,date and time,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/3
+amc8-2012-04,2012,4,C,Arithmetic,1,fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/4
+amc8-2012-05,2012,5,E,Algebra,1,linear equation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/5
+amc8-2012-06,2012,6,E,Geometry,2,area; rectangle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/6
+amc8-2012-07,2012,7,B,Logic & Data,2,mean; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/7
+amc8-2012-08,2012,8,D,Arithmetic,2,percentage,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/8
+amc8-2012-09,2012,9,C,Counting & Probability,2,basic counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/9
+amc8-2012-10,2012,10,D,Counting & Probability,2,multiset permutations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/10
+amc8-2012-11,2012,11,D,Logic & Data,3,mean; median (data); mode,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/11
+amc8-2012-12,2012,12,A,Arithmetic,3,units digit; exponent,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/12
+amc8-2012-13,2012,13,C,Arithmetic,3,greatest common divisor; divisibility,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/13
+amc8-2012-14,2012,14,B,Counting & Probability,3,combinations; triangular number,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/14
+amc8-2012-15,2012,15,D,Arithmetic,3,least common multiple; modular arithmetic,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/15
+amc8-2012-16,2012,16,C,Arithmetic,4,place value; optimization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/16
+amc8-2012-17,2012,17,B,Geometry,4,tiling; extremal argument,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/17
+amc8-2012-18,2012,18,A,Arithmetic,4,prime factorization; prime,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/18
+amc8-2012-19,2012,19,C,Algebra,4,system of equations,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/19
+amc8-2012-20,2012,20,B,Algebra,4,fraction; inequality,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/20
+amc8-2012-21,2012,21,D,Geometry,5,surface area; cube geometry,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/21
+amc8-2012-22,2012,22,D,Logic & Data,5,median (data); casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/22
+amc8-2012-23,2012,23,C,Geometry,5,equilateral triangle; regular polygon; area ratio,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/23
+amc8-2012-24,2012,24,A,Geometry,5,circle area; area decomposition,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/24
+amc8-2012-25,2012,25,C,Geometry,5,square (geometry); congruence (geometry); area decomposition,https://live.poshenloh.com/images/past-contests/pdf/amc8-2012-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2012/25
+amc8-2011-01,2011,1,E,Arithmetic,1,money,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/1
+amc8-2011-02,2011,2,E,Geometry,1,area; rectangle,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/2
+amc8-2011-03,2011,3,D,Counting & Probability,1,ratio and proportion; basic counting,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/3
+amc8-2011-04,2011,4,C,Logic & Data,1,mean; median (data); mode,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/4
+amc8-2011-05,2011,5,D,Arithmetic,1,date and time; unit conversion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/5
+amc8-2011-06,2011,6,D,Counting & Probability,2,inclusion-exclusion,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/6
+amc8-2011-07,2011,7,C,Geometry,2,area; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/7
+amc8-2011-08,2011,8,B,Counting & Probability,2,basic counting; systematic listing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/8
+amc8-2011-09,2011,9,E,Logic & Data,2,distance rate and time; data and graph interpretation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/9
+amc8-2011-10,2011,10,C,Algebra,2,rate; money,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/10
+amc8-2011-11,2011,11,A,Logic & Data,3,data and graph interpretation; mean,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/11
+amc8-2011-12,2011,12,B,Counting & Probability,3,basic probability; circular arrangements,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/12
+amc8-2011-13,2011,13,C,Geometry,3,area; percentage,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/13
+amc8-2011-14,2011,14,C,Arithmetic,3,ratio and proportion; fraction,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/14
+amc8-2011-15,2011,15,D,Arithmetic,3,exponent; digits,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/15
+amc8-2011-16,2011,16,C,Geometry,4,isosceles triangle; triangle area; Pythagorean Theorem,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/16
+amc8-2011-17,2011,17,A,Arithmetic,4,prime factorization,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/17
+amc8-2011-18,2011,18,D,Counting & Probability,4,dice (probability); symmetry,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/18
+amc8-2011-19,2011,19,D,Counting & Probability,4,counting shapes in figures; systematic listing,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/19
+amc8-2011-20,2011,20,D,Geometry,4,trapezoid; Pythagorean Triple,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/20
+amc8-2011-21,2011,21,C,Logic & Data,5,logical deduction; prime,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/21
+amc8-2011-22,2011,22,D,Arithmetic,5,modular arithmetic; modular exponentiation,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/22
+amc8-2011-23,2011,23,D,Counting & Probability,5,arrangements with restrictions; casework,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/23
+amc8-2011-24,2011,24,A,Arithmetic,5,parity; prime,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/24
+amc8-2011-25,2011,25,A,Geometry,5,circle area; square (geometry); Pythagorean Theorem,https://live.poshenloh.com/images/past-contests/pdf/amc8-2011-exam.pdf,https://live.poshenloh.com/past-contests/amc8/2011/25

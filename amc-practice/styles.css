@@ -118,3 +118,23 @@ body:has(.welcome-page) .toast{left:50%}
   .session-paused-summary{grid-template-columns:1fr}
   .session-paused-card .button-row{flex-direction:column;align-items:stretch}
 }
+
+/* Clearly labeled GPT-generated questions use native MathML and inline SVG. */
+.pill.gpt-badge,.gpt-source-label{background:#f0e9fb;color:#67429a;border:1px solid #dcccf3}
+.practice-source-mix{font-size:.92rem;font-weight:650;color:var(--navy,#213456);margin:10px 0 16px}
+.generated-notice h2{margin:14px 0 8px}.generated-mock-card .problem-title{font-size:1.15rem;margin:0}
+.generated-source-footer{border-left:3px solid #a884d6;padding-left:12px}
+.gpt-question,.gpt-solution{font-size:1.08rem;line-height:1.75;overflow-wrap:break-word;color:var(--text,#24324a)}
+.gpt-question{padding:20px 24px;background:#fff;border-radius:12px}
+.gpt-source-label{display:inline-block;font-family:inherit;font-size:.78rem;font-weight:700;line-height:1.5;padding:5px 10px;border-radius:999px;margin-bottom:18px}
+.gpt-statement{margin:0 0 18px}.gpt-math{white-space:normal}.gpt-math math{font-size:1.08em;max-width:100%}
+.gpt-diagram{display:flex;justify-content:center;margin:22px auto;max-width:560px;overflow:auto}
+.gpt-diagram svg{display:block;width:100%;height:auto;max-width:560px;flex-shrink:0}
+.gpt-choices{display:grid;gap:10px;padding:0;list-style:none;margin:20px 0 0}
+.gpt-choices li{display:flex;align-items:baseline;gap:12px;padding:8px 12px;border:1px solid #e2e7ef;border-radius:8px;min-width:0}
+.gpt-choice-label{font-weight:700;flex:0 0 26px}.gpt-choices li>*:last-child{min-width:0}
+.gpt-solution{margin:18px 0;padding:20px;background:#f5f8fc;border:1px solid #dce5ef;border-radius:10px}
+.gpt-solution h3,.gpt-solution h4{margin:0 0 10px}.gpt-pitfall,.gpt-coach{margin-top:16px;padding-top:12px;border-top:1px solid #dce5ef}
+.mixed-library-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:700px){.gpt-question{padding:15px 12px;font-size:1rem}.gpt-solution{padding:16px 12px;font-size:1rem}.mixed-library-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.gpt-diagram{margin:18px auto}.gpt-source-label{font-size:.74rem}.gpt-choices li{padding:8px;gap:8px}}
+@media(max-width:420px){.mixed-library-filters{grid-template-columns:1fr}.practice-source-mix{font-size:.83rem}}
