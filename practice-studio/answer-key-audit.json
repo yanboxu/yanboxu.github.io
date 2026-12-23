@@ -1,0 +1,145 @@
+{
+  "auditDate": "2026-12-21",
+  "scope": "15 AMC 8 contests, 2011\u20132026 excluding 2021",
+  "questionsChecked": 375,
+  "mismatches": 0,
+  "note": "2011\u20132024 compared to original MAA solutions documents hosted by other archives. 2025 and 2026 compared to separately published answer keys, not independently proved by solving every question. No exam text or worked solutions are included in this audit.",
+  "years": [
+    {
+      "year": 2011,
+      "independentSourceUrl": "https://f.hubspotusercontent30.net/hubfs/981338/Math%20Competition%20Problems_PDFS/2011%20AMC8%20Solutions.pdf",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2011",
+      "independentAnswerKey": "EEDCDDCBECABCCDCADDDCDDAA",
+      "archiveAnswerKey": "EEDCDDCBECABCCDCADDDCDDAA",
+      "method": "Original MAA solutions; numbered answers extracted from PDF via search reader",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2012,
+      "independentSourceUrl": "https://drive.google.com/file/d/1bL9kZScniDws4pcEcylI5dOxpTkRDP_m/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2012",
+      "independentAnswerKey": "EBBCEEBDCDDACBDCBACBDDCAC",
+      "archiveAnswerKey": "EBBCEEBDCDDACBDCBACBDDCAC",
+      "method": "Original MAA solutions, embedded text or OCR of left margin answer labels",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2013,
+      "independentSourceUrl": "https://www.stemivy.com/2013%20AMC8%20solutions.pdf",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2013",
+      "independentAnswerKey": "ADECECCCCCDBACBEBBDCEEBCA",
+      "archiveAnswerKey": "ADECECCCCCDBACBEBBDCEEBCA",
+      "method": "Original MAA solutions; answers aligned by printed question number to handle booklet page order",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2014,
+      "independentSourceUrl": "https://www.profved.com/wp-content/uploads/AMC8/2014-AMC8-Solutions.pdf",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2014",
+      "independentAnswerKey": "AEBECDBDDAABDBCBBDABAEACB",
+      "archiveAnswerKey": "AEBECDBDDAABDBCBBDABAEACB",
+      "method": "Original MAA solutions PDF; answer-label text extraction",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2015,
+      "independentSourceUrl": "https://drive.google.com/file/d/1Crwlhfh6qZW1lM6HI5CxBvIkIshEEFS3/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2015",
+      "independentAnswerKey": "ADDEABEDDBBCDDDBDBADCCDBC",
+      "archiveAnswerKey": "ADDEABEDDBBCDDDBDBADCCDBC",
+      "method": "Original MAA solutions, embedded text or OCR of left margin answer labels",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2016,
+      "independentSourceUrl": "https://drive.google.com/file/d/1Q6IkXTOuud4n0KFbbStQ3u3EGN2xmZ0A/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2016",
+      "independentAnswerKey": "CAABEBBCBDBBDACDDCEABCCAB",
+      "archiveAnswerKey": "CAABEBBCBDBBDACDDCEABCCAB",
+      "method": "Original MAA solutions PDF; answer-label text extraction",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2017,
+      "independentSourceUrl": "https://drive.google.com/file/d/1z_TOxCD0QnK7yupH53cSCkRvPu_5bkNv/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2017",
+      "independentAnswerKey": "AECDBDADDCCDBCDDCBDBADCDB",
+      "archiveAnswerKey": "AECDBDADDCCDBCDDCBDBADCDB",
+      "method": "Original MAA solutions PDF; answer-label text extraction",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2018,
+      "independentSourceUrl": "https://drive.google.com/file/d/1RcfdsJkYkLvanhwRU9GWkLBt-2OlMOA0/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2018",
+      "independentAnswerKey": "ADDCECBCBCCBADDCAECAEBDCE",
+      "archiveAnswerKey": "ADDCECBCBCCBADDCAECAEBDCE",
+      "method": "Original MAA solutions, embedded text or OCR of left margin answer labels",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2019,
+      "independentSourceUrl": "https://drive.google.com/file/d/1LNwtmi2U96Fqq23aquyLcXk96BpgcqF4/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2019",
+      "independentAnswerKey": "DEEDBCAEBBDAACBDBCCDEEBBC",
+      "archiveAnswerKey": "DEEDBCAEBBDAACBDBCCDEEBBC",
+      "method": "Original MAA solutions PDF; answer-label text extraction",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2020,
+      "independentSourceUrl": "https://drive.google.com/file/d/1pgLVYoFDn26DYpNrqfrtGWrh0JIpNOgE/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2020",
+      "independentAnswerKey": "ECDBCACCDCEABDCEBABBAEBAA",
+      "archiveAnswerKey": "ECDBCACCDCEABDCEBABBAEBAA",
+      "method": "Original MAA solutions, embedded text or OCR of left margin answer labels",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2022,
+      "independentSourceUrl": "https://drive.google.com/file/d/1h0XYnHhGAtM4i3JxvGUgozPrlhZiYZQb/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2022",
+      "independentAnswerKey": "ADEECCBBBEDBDDCBBCCDCADCE",
+      "archiveAnswerKey": "ADEECCBBBEDBDDCBBCCDCADCE",
+      "method": "Original MAA solutions PDF; answer-label text extraction",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2023,
+      "independentSourceUrl": "https://drive.google.com/file/d/1HcFCV58BIcNGyqxt3UlbHDj9bCYjusL-/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2023",
+      "independentAnswerKey": "DEBDBCBABDCBDEBCADCDCDCAA",
+      "archiveAnswerKey": "DEBDBCBABDCBDEBCADCDCDCAA",
+      "method": "Original MAA solutions PDF; answer-label text extraction",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2024,
+      "independentSourceUrl": "https://drive.google.com/file/d/1qi8W5ZI1wZwJgHEQsJsdxfC4Z0IdQf8W/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2024",
+      "independentAnswerKey": "BCEEBDEDEBDEBACDEACDEBCBC",
+      "archiveAnswerKey": "BCEEBDEDEBDEBACDEACDEBCBC",
+      "method": "Original MAA solutions, embedded text or OCR of left margin answer labels",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2025,
+      "independentSourceUrl": "https://areteem.org/blog/2025-amc-8-answer-key-released/",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2025",
+      "independentAnswerKey": "BBCBCCDABDCCAECCDBDAADBEB",
+      "archiveAnswerKey": "BBCBCCDABDCCAECCDBDAADBEB",
+      "method": "Independent published Areteem answer key",
+      "comparison": "25/25 exact match"
+    },
+    {
+      "year": 2026,
+      "independentSourceUrl": "https://drive.google.com/file/d/1m-p5vyBKthR-cfAAaXAfmciEZKXZmtDH/view",
+      "primaryArchiveUrl": "https://live.poshenloh.com/past-contests/amc8/2026",
+      "independentAnswerKey": "ACDEBECDBABDABADABDDBACEE",
+      "archiveAnswerKey": "ACDEBECDBABDABADABDDBACEE",
+      "method": "Independent Xue PDF key, visually transcribed",
+      "comparison": "25/25 exact match"
+    }
+  ],
+  "numbering": "Every 25-letter key is ordered by baseQuestions array index + 1, matching displayed original question numbers. The non-unique amc8ProblemNumber source field was never used for this audit."
+}
