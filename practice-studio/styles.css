@@ -118,3 +118,12 @@
 .mixed-library-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:700px){.gpt-question{padding:15px 12px;font-size:1rem}.gpt-solution{padding:16px 12px;font-size:1rem}.mixed-library-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.gpt-diagram{margin:18px auto}.gpt-source-label{font-size:.74rem}.gpt-choices li{padding:8px;gap:8px}}
 @media(max-width:420px){.mixed-library-filters{grid-template-columns:1fr}.practice-source-mix{font-size:.83rem}}
+
+/* Explicit termination keeps partial work separate from completed results. */
+.active-session-actions{flex-shrink:0;flex-wrap:wrap;margin:0}
+.timer-controls .button{flex:1;min-width:0}
+.end-session-button{color:var(--red);border-color:#e4c3ca}
+.end-session-button:hover{background:var(--red-soft);border-color:var(--red)}
+.ended-session-summary h2{margin:15px 0 10px}
+.ended-session-summary .score-details{margin-top:22px}
+@media(max-width:620px){.notice:has(.active-session-actions){align-items:flex-start;flex-direction:column}.active-session-actions{width:100%}.active-session-actions .button{flex:1}.timer-controls .button{white-space:normal}}

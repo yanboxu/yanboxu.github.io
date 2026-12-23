@@ -35,9 +35,21 @@ Open **Placement test** and choose **Start placement test**.
 - Answers, review flags, guessed-answer marks, and question times save automatically.
 - Home, Pause, hiding the tab, and leaving the page stop all timers. Choose
   Continue or Resume when ready; reloading also restores the session paused.
-- Correct answers and worked-solution links appear after submission.
+- Correct answers and worked-solution links appear after submitting or ending the session.
 
 The result is a study diagnostic, not an official AMC score or percentile. The recent 2025 and 2026 papers are kept fresh for later full-length practice by default.
+
+### Stop this attempt and choose another
+
+Choose **Pause** to return to the same attempt later. Choose **End session**
+to save partial work and free the studio for another test or practice set.
+End session is available while studying, while paused, and on Home. Confirm
+the choice; the answers, guess marks, review flags, and active time remain in
+history as an ended session, with correct answers and worked solutions available
+in saved-work review. The partial attempt receives no score and does
+not change placement or practice recommendations. It is included in local
+backups and Albert's optional private sync. Choosing a new activity while a
+session is open also lets Albert confirm ending the old attempt first.
 
 ## 4. Continue with mixed practice and GPT mock tests
 
@@ -62,7 +74,8 @@ a shorter balanced set; the app explains when no matching pair exists.
 
 Use **GPT mock tests** for any of the 15 newly written full tests: 25 questions
 and 40 minutes of active study time. Cards show prior exposure, and every new
-question is labeled GPT-generated. Solutions appear after submission. These
+question is labeled GPT-generated. Solutions appear after submitting or ending
+the session. These
 are unofficial practice forms, not calibrated AMC score predictions.
 
 Use **AMC 8 tests** for the 15 complete original papers. Their questions are
@@ -102,8 +115,9 @@ and preserves recovery copies.
 
 ## 7. Keep a progress backup
 
-Use **Settings → Export backup** regularly. Scores, notes, guessed-answer marks,
-and timings are saved locally and synchronize only after connecting that browser.
+Use **Settings → Export backup** regularly. Scores, ended partial sessions,
+notes, guessed-answer marks, and timings are saved locally and synchronize only
+after connecting that browser.
 Import the backup to restore or move progress; importing disconnects sync until
 you reconnect and choose the correct copy. PDF files are stored separately in
 the browser cache. The studio cannot sync while the browser is closed.

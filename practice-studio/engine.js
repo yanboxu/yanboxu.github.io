@@ -386,7 +386,7 @@
     if (!Number.isFinite(day)) throw new Error('A valid local practice date (YYYY-MM-DD) is required.');
     var questionMap = byId(bank), saved = state.dailyPlans && state.dailyPlans[dateString];
     var frozenSession = [state.activeSession].concat(state.sessions || []).find(function (session) {
-      return session && session.kind === 'daily' && session.date === dateString && Array.isArray(session.questionIds) && session.questionIds.length && session.questionIds.every(function (id) { return questionMap.has(id); });
+      return session && !session.endedAt && session.kind === 'daily' && session.date === dateString && Array.isArray(session.questionIds) && session.questionIds.length && session.questionIds.every(function (id) { return questionMap.has(id); });
     });
     var validSaved = saved && Array.isArray(saved.questionIds) && saved.questionIds.length && saved.questionIds.every(function (id) { return questionMap.has(id); }) && new Set(saved.questionIds).size === saved.questionIds.length;
     if (frozenSession) {
@@ -395,7 +395,11 @@
     }
     var profile = Object.assign({}, defaultState().profile, state.profile || {});
     var target = resolvePracticeTarget(bank, state), history = histories(bank, state);
-    var policySignature = practicePolicySignature(profile, target, history);
+    // Ending a daily set is ungraded and does not enter mastery history. It
+    // still changes the next selection seed so a same-day restart can be fresh.
+    var endedDailyCount = (state.sessions || []).filter(function (session) { return session && session.kind === 'daily' && session.date === dateString && session.endedAt && !session.submittedAt; }).length;
+    var restartSalt = endedDailyCount ? '|ended-' + endedDailyCount : '';
+    var policySignature = practicePolicySignature(profile, target, history) + restartSalt;
     if (validSaved && saved.policyVersion === PRACTICE_POLICY_VERSION && saved.policySignature === policySignature && balancedIds(saved.questionIds, questionMap) && saved.questionIds.every(function (id) { return questionInPracticeTarget(questionMap.get(id), target); })) return clone(saved);
     var requestedCount = balancedPracticeCount(profile.dailyCount);
     var pool = arrayBank(bank).filter(function (q) { return questionInPracticeTarget(q, target) && answerOf(q.answer); });
@@ -411,7 +415,7 @@
     if (quota * 2 < 8) { stretchLimit = 0; quota = Math.min(requestedCount / 2, gptAvailable, amcRegular); }
     var count = quota * 2, stretchUsed = 0;
     var chosen = [], reasons = {}, used = new Set(), topicUse = {}, taken = { GPT: 0, AMC10: 0 };
-    function stableTie(q) { return (hash(dateString + '|' + q.id) % 1000) / 1000; }
+    function stableTie(q) { return (hash(dateString + restartSalt + '|' + q.id) % 1000) / 1000; }
     function needFor(topic) {
       var stat = stats.get(topic);
       return stat && stat.uniqueAttempted ? 1 - (stat.adaptiveCorrect + 1) / (stat.uniqueAttempted + 2) : 0.56;
@@ -527,6 +531,9 @@
     return Object.keys(value).some(function (key) { return key === '__proto__' || key === 'prototype' || key === 'constructor' || unsafeKeys(value[key], depth + 1); });
   }
   function finiteNonnegative(value, max) { return Number.isFinite(value) && value >= 0 && value <= max; }
+  function validEndTimestamp(value) {
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value) && Number.isFinite(dayNumber(value.slice(0, 10))) && Number.isFinite(Date.parse(value));
+  }
   function normalizeSession(value, knownQuestions, active) {
     if (!plainObject(value)) throw new Error('Every session must be an object.');
     if (typeof value.id !== 'string' || !/^[A-Za-z0-9_.:-]{1,120}$/.test(value.id)) throw new Error('A session ID is invalid.');
@@ -554,8 +561,13 @@
       answers[id] = answerOf(answer);
     });
     if (typeof value.startedAt !== 'string' || !Number.isFinite(Date.parse(value.startedAt))) throw new Error('A session start time is invalid.');
-    if (!active && (typeof value.submittedAt !== 'string' || !Number.isFinite(Date.parse(value.submittedAt)))) throw new Error('A completed session needs a valid submission time.');
-    if (value.submittedAt && Date.parse(value.submittedAt) < Date.parse(value.startedAt)) throw new Error('A submission cannot precede its session start.');
+    var submitted = own(value, 'submittedAt'), ended = own(value, 'endedAt');
+    if (submitted && ended) throw new Error('A session cannot be both submitted and ended without submission.');
+    if (active && (submitted || ended)) throw new Error('An active session cannot have a submission or end time.');
+    if (!active && !submitted && !ended) throw new Error('An archived session needs a valid submission or end time.');
+    if (submitted && (typeof value.submittedAt !== 'string' || !Number.isFinite(Date.parse(value.submittedAt)))) throw new Error('A completed session needs a valid submission time.');
+    if (ended && !validEndTimestamp(value.endedAt)) throw new Error('An ended session needs a valid ISO end time.');
+    if ((submitted && Date.parse(value.submittedAt) < Date.parse(value.startedAt)) || (ended && Date.parse(value.endedAt) < Date.parse(value.startedAt))) throw new Error('A submission or end time cannot precede its session start.');
     var flags = value.flags || [];
     if (!Array.isArray(flags) || flags.some(function (id) { return value.questionIds.indexOf(id) < 0; })) throw new Error('A review flag refers to a question outside its session.');
     if (value.durationSeconds !== undefined && !finiteNonnegative(value.durationSeconds, 366 * 86400)) throw new Error('A session duration is invalid.');
@@ -600,6 +612,7 @@
       result.practiceTargetId = value.practiceTargetId;
     }
     if (value.submittedAt) result.submittedAt = value.submittedAt;
+    if (ended) result.endedAt = value.endedAt;
     if (value.date !== undefined) {
       if (!Number.isFinite(dayNumber(value.date))) throw new Error('A practice date is invalid.');
       result.date = value.date;
@@ -622,11 +635,35 @@
   }
   function recordSession(state, session) {
     if (unsafeKeys(session, 0)) throw new Error('Unexpected unsafe session keys.');
+    if (session && own(session, 'endedAt')) throw new Error('Use End session to archive an unfinished session without grading it.');
     var clean = normalizeSession(session, null, false);
     var next = clone(state || defaultState());
     if (!Array.isArray(next.sessions)) next.sessions = [];
-    if (!next.sessions.some(function (existing) { return existing.id === clean.id; })) next.sessions.push(clean);
+    var existing = next.sessions.find(function (item) { return item.id === clean.id; });
+    if (existing && existing.endedAt) throw new Error('An ended session cannot be submitted. Start a new session instead.');
+    if (!existing) next.sessions.push(clean);
     if (next.activeSession && next.activeSession.id === clean.id) next.activeSession = null;
+    return next;
+  }
+  function sameSessionIdentity(a, b) {
+    return a && b && ['id', 'kind', 'startedAt', 'date', 'year', 'mockNumber'].every(function (key) { return a[key] === b[key]; }) && JSON.stringify(a.questionIds) === JSON.stringify(b.questionIds);
+  }
+  function endSession(state, session, endedAt) {
+    if (!plainObject(state) || !Array.isArray(state.sessions) || !plainObject(session) || unsafeKeys(session, 0)) throw new Error('A valid active session is required before ending it.');
+    var existing = state.sessions.find(function (item) { return item.id === session.id; });
+    if (existing) {
+      if (existing.endedAt && sameSessionIdentity(existing, session) && (!state.activeSession || state.activeSession.id !== existing.id)) return clone(state);
+      throw new Error('This session has already been archived. Start a new session instead.');
+    }
+    if (!sameSessionIdentity(state.activeSession, session)) throw new Error('Only the current active session can be ended.');
+    var clean = normalizeSession(session, null, true);
+    clean.endedAt = endedAt === undefined ? new Date().toISOString() : endedAt;
+    clean.paused = true;
+    clean = normalizeSession(clean, null, false);
+    var next = clone(state);
+    next.sessions.push(clean);
+    next.activeSession = null;
+    if (clean.kind === 'daily' && clean.date && plainObject(next.dailyPlans)) delete next.dailyPlans[clean.date];
     return next;
   }
 
@@ -655,7 +692,7 @@
       });
       if (raw.activeSession !== null && raw.activeSession !== undefined) {
         result.activeSession = normalizeSession(raw.activeSession, questions, true);
-        if (ids.has(result.activeSession.id)) throw new Error('The active session is already marked complete.');
+        if (ids.has(result.activeSession.id)) throw new Error('The active session is already archived.');
       }
       if (!plainObject(raw.dailyPlans || {}) || Object.keys(raw.dailyPlans || {}).length > 2000) throw new Error('The daily plan list is invalid.');
       Object.keys(raw.dailyPlans || {}).forEach(function (date) {
@@ -719,12 +756,12 @@
   }
 
   return {
-    version: '4.0.0', TOPICS: TOPICS.slice(), defaultState: defaultState,
+    version: '4.1.0', TOPICS: TOPICS.slice(), defaultState: defaultState,
     PRACTICE_TARGETS: clone(PRACTICE_TARGETS), recommendPracticeTarget: recommendPracticeTarget,
     resolvePracticeTarget: resolvePracticeTarget, questionInPracticeTarget: questionInPracticeTarget,
     buildPlacement: buildPlacement, buildFullPaper: buildFullPaper, buildMockPaper: buildMockPaper, buildDailyPlan: buildDailyPlan, buildPracticeSet: buildPracticeSet,
     isAmc8: isAmc8, isAmc10: isAmc10, isGpt: isGpt, practiceTierOf: practiceTierOf, questionLabel: questionLabel, balancedPracticeCount: balancedPracticeCount,
-    scoreSession: scoreSession, summarize: summarize, recordSession: recordSession,
+    scoreSession: scoreSession, summarize: summarize, recordSession: recordSession, endSession: endSession,
     validateImport: validateImport, validateBank: validateBank, localDay: localDay
   };
 });

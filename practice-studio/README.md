@@ -52,7 +52,7 @@ browser PDF modules need the local web server.
 Open **Placement test**. Albert receives the complete 2024 AMC 8 paper, a 40-minute
 timer, five answer choices, navigation, and flags for questions to revisit.
 The papers load before the timer starts. Answers and worked-solution links
-stay hidden until submission. The 40-minute limit counts active study time.
+stay hidden until Albert submits or ends the session. The 40-minute limit counts active study time.
 Going Home, pressing Pause, hiding the tab, or leaving the page pauses all
 clocks. Reloading restores the saved session in a paused state; choose Resume
 to continue. The test submits when its 40-minute active-time budget is used.
@@ -190,7 +190,7 @@ question visible while taking a break can still add time. It does not measure
 work done on paper while another page is open. Use Pause before taking a break.
 Timings are descriptive; they do not currently change the recommendation level.
 
-After submission, review shows guess status and time beside every question,
+After submitting or ending a session, review shows guess status and time beside every question,
 and a Guessed filter makes those answers easy to revisit. Progress and session
 history summarize guessed answers and average recorded question time. These
 details are included in the usual export/import backup. Earlier results with
@@ -208,6 +208,30 @@ January 21–27 competition window. Set Albert's actual scheduled date in
 **Settings**. You can also change his name, daily question count, and whether
 the newest two papers stay reserved until the final week, along with the
 automatic or manual practice target.
+
+## End a session and choose another
+
+Use **Pause** when Albert plans to resume the same attempt. Use **End session**
+when he wants to stop this attempt and choose a different test or practice set.
+The End session button is available during study, on the paused session screen,
+and beside the paused session on Home. Choosing a new activity while one is
+open also offers a confirmation to end the current attempt first.
+
+Ending stops all timers and saves the answers entered so far, guessed-answer
+marks, review flags, and active time as an **ended, unsubmitted session**. The
+partial work stays in history and in exported backups. Saved-work review makes
+the correct answers and worked solutions available after the session ends.
+It receives no score,
+placement credit, or recommendation credit and is excluded from completed-session
+statistics. Choose a new session afterward; use Pause instead if the current
+attempt should remain resumable.
+
+Ending a daily set does not mark today's practice complete. A replacement daily
+set still uses an equal number of GPT-generated and AMC 10 problems within the
+selected target. Completed results and other saved sessions are retained.
+If the parent has enabled Albert's private progress connection, ended sessions
+are included in that same optional snapshot sync. They are never published with
+the website code.
 
 ## Papers, internet access, and offline use
 
@@ -230,7 +254,7 @@ The factual answer letters and scoring work locally.
 
 ## Where progress is saved
 
-Answers, attempts, settings, and notes are saved in this browser. Optional
+Answers, attempts, ended partial sessions, settings, and notes are saved in this browser. Optional
 **Settings → Sync across devices** synchronizes the complete progress snapshot
 with `progress.json` in the dedicated private
 [yanboxu/practice-studio-progress](https://github.com/yanboxu/practice-studio-progress)
@@ -275,7 +299,7 @@ larger histories can still be exported locally.
 
 The answer key resides in a local JavaScript file. This is a practice tool,
 not a secure proctoring system: a technically knowledgeable user could inspect
-the files. The normal test interface hides answers until submission.
+the files. The normal test interface hides answers until the session is submitted or ended.
 
 ## Source accuracy and attribution
 
