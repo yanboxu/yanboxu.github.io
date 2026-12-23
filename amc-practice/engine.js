@@ -502,6 +502,15 @@
       timed: value.timed !== false
     };
     if (guesses !== undefined) result.guesses = guesses;
+    if (own(value, 'timerVersion')) {
+      if (value.timerVersion !== 2) throw new Error('A session timer version is invalid.');
+      result.timerVersion = value.timerVersion;
+    }
+    if (own(value, 'paused')) {
+      if (typeof value.paused !== 'boolean') throw new Error('A session pause state must be true or false.');
+      result.paused = value.paused;
+    }
+    if (result.timerVersion === 2 && result.timed && result.durationSeconds > 2400) throw new Error('A timed session exceeds its 40-minute active time limit.');
     if (own(value, 'practiceTier')) {
       if (['all', 'foundation', 'bridge', 'core', 'stretch'].indexOf(value.practiceTier) < 0) throw new Error('A session practice tier is invalid.');
       result.practiceTier = value.practiceTier;

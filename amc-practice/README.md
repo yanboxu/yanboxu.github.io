@@ -15,7 +15,32 @@ A shareable, local-only practice site for learners preparing for AMC 8.
 
 The learner's name is remembered on this browser. Answers, guessed-answer
 marks, question times, notes, daily plans, and unfinished sessions are saved
-locally. Reloading resumes an unfinished test; its original deadline continues.
+locally. Reloading restores an unfinished session in a paused state. Select
+Continue or Resume when ready to keep working.
+
+## Pausing and resuming
+
+All study timers measure active session time. This applies to the 40-minute
+placement and full-paper countdowns, practice session time, and time on each
+question.
+
+- Select **Pause** to stop both the session timer and the question timer.
+- Returning Home or navigating to another studio page pauses the session.
+- Switching away from the browser tab, closing the page, or reloading also
+  pauses the session. Time away does not consume the test's remaining time
+  or increase recorded practice time.
+- Select **Continue** or **Resume** to restart from the saved time. Answers,
+  guess marks, flags, and the current question are preserved.
+
+The 40-minute limit is a budget of active working time. It no longer runs as
+an uninterrupted wall-clock deadline. A timed paper is submitted when that
+active-time budget is used up. Question timing starts only after the question
+has loaded and adds time from later visits to the same question.
+
+Completed historical sessions keep their recorded durations. For unfinished
+sessions saved by the older timer, the studio uses already recorded session
+or question time and opens paused; it does not charge the time since the last
+visit. Unmeasured intervals from the older timer cannot be reconstructed.
 
 ## Practice targets
 
@@ -98,9 +123,9 @@ LIVE by Po-Shen Loh. Problems are © Mathematical Association of America;
 PDF typesetting and hosting are credited to LIVE. This independent practice
 tool is not endorsed by MAA or LIVE. Worked solutions open at their source.
 
-Question time measures the time a loaded question is visible. It pauses while
-the tab is hidden or the learner leaves the session, but cannot measure
-attention. The separate 40-minute paper deadline continues when the page closes.
+Question time measures time spent in an active session with a loaded question.
+All study timers pause when the learner pauses or leaves the session, including
+when the tab is hidden or the page closes. Timers cannot measure attention.
 Adaptive practice uses recent performance and treats a correct answer marked
 as a guess as needing review. Practice tiers are selection heuristics, not
 statistically calibrated AMC 8 difficulty equivalences.
