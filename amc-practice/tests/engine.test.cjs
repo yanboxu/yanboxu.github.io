@@ -173,6 +173,37 @@ test('validated backups round-trip active timers, progress, plans, notes, and en
   assert.equal(Engine.recordSession(state, submitted).activeSession, null);
 });
 
+test('pausable timer state and fractional active duration survive imports and completion', () => {
+  const state = Engine.defaultState();
+  const active = session('pausable-clock', bank.slice(0, 2), {}, '2026-12-22', 'placement');
+  delete active.submittedAt;
+  Object.assign(active, {timerVersion: 2, paused: true, durationSeconds: 42.125, questionSeconds: {[bank[0].id]: 40.5}});
+  state.activeSession = active;
+  const imported = Engine.validateImport(JSON.parse(JSON.stringify(state)), bank);
+  assert.equal(imported.ok, true, JSON.stringify(imported.errors));
+  assert.deepEqual(imported.state.activeSession, active);
+  const completed = Engine.recordSession(imported.state, {...active, submittedAt: '2026-12-22T16:00:00.000Z'});
+  assert.equal(completed.activeSession, null);
+  assert.equal(completed.sessions[0].durationSeconds, 42.125);
+  assert.equal(completed.sessions[0].timerVersion, 2);
+  assert.equal(completed.sessions[0].paused, true);
+});
+
+test('malformed pause flags and unsupported active timer versions are rejected while legacy records remain valid', () => {
+  const state = Engine.defaultState();
+  const active = session('timer-validation', bank.slice(0, 2), {}, '2026-12-22', 'placement');
+  delete active.submittedAt;
+  state.activeSession = active;
+  assert.equal(Engine.validateImport(state, bank).ok, true);
+  for (const patch of [{timerVersion: 1}, {timerVersion: '2'}, {timerVersion: null}, {paused: 'true'}, {paused: 1}, {paused: null}, {timerVersion: 2, durationSeconds: 2400.01}]) {
+    const malformed = {...state, activeSession: {...active, ...patch}};
+    const result = Engine.validateImport(malformed, bank);
+    assert.equal(result.ok, false, JSON.stringify(patch));
+    assert.equal(result.state, null);
+  }
+  assert.equal(Engine.validateImport({...state, activeSession: {...active, timed: false, timerVersion: 2, paused: false, durationSeconds: 3600.5}}, bank).ok, true);
+});
+
 test('malformed backups fail closed without altering the current state', () => {
   const original = Engine.defaultState();
   const mutations = [

@@ -52,7 +52,7 @@ function element(id, document) {
   };
 }
 
-function harness({values = {}, local, qa = '', hash = '#home', failWrites = false, preload} = {}) {
+function harness({values = {}, local, qa = '', hash = '#home', failWrites = false, preload, renderQuestion, startAt = NOW} = {}) {
   const key = KEY + (qa ? '-qa-' + qa : '');
   const foreign = 'Synthetic unrelated study data — do not read or alter';
   const initial = {
@@ -65,7 +65,7 @@ function harness({values = {}, local, qa = '', hash = '#home', failWrites = fals
   const localStorage = storage(initial), sessionStorage = storage();
   localStorage.failWrites = failWrites;
   const elements = new Map(), listeners = new Map(), intervals = [], network = [], renderCalls = [], preloads = [];
-  let wallTime = NOW, monotonicTime = 0, hashValue = hash, nextId = 1;
+  let wallTime = startAt, monotonicTime = 0, hashValue = hash, nextId = 1;
   const document = {
     hidden: false, title: '', activeElement: null, dialog: null,
     getElementById(id) {
@@ -108,7 +108,7 @@ function harness({values = {}, local, qa = '', hash = '#home', failWrites = fals
   for (const file of ['engine.js', 'timing.js', 'data.js', 'amc10-data.js']) vm.runInContext(source(file), context, {filename: file});
   context.AMC8Viewer = {
     async preload(questions) { preloads.push(plain(questions)); if (preload) await preload(); return {done: 1, total: 1}; },
-    async render(question) { renderCalls.push(question.id); return {ok: true}; },
+    async render(question) { renderCalls.push(question.id); if (renderQuestion) await renderQuestion(question); return {ok: true}; },
     getCacheStatus: async () => [], clearCache: async () => {}, cacheAll: async () => ({done: 0, total: 0})
   };
   const app = source('app.js');
@@ -119,7 +119,7 @@ function harness({values = {}, local, qa = '', hash = '#home', failWrites = fals
       get state() { return state; }, get error() { return storageError; },
       hasLearnerName, placementComplete, studyBlocked, render, renderSettings,
       startSession, submitSession, chooseAnswer, jumpQuestion, saveState,
-      importBackup, exportBackup, pauseQuestionTime,
+      importBackup, exportBackup, pauseQuestionTime, pauseSession, resumeSession, sessionTimer,
       placementIds: () => E.buildPlacement(bank, {year: 2024})
     };
   })();`;
@@ -132,6 +132,7 @@ function harness({values = {}, local, qa = '', hash = '#home', failWrites = fals
     get html() { return document.getElementById('app').innerHTML; },
     async settle() { for (let i = 0; i < 12; i++) await Promise.resolve(); },
     advance(ms) { wallTime += ms; monotonicTime += ms; },
+    tick() { for (const interval of intervals) interval.fn(); },
     navigate(route) { location.hash = route; listeners.get('window:hashchange')?.(); },
     emit(type, event = {}) { return listeners.get(type)?.(event); },
     click(action, data = {}) {
@@ -150,6 +151,10 @@ function harness({values = {}, local, qa = '', hash = '#home', failWrites = fals
     confirm() {
       assert.ok(document.dialog, 'a confirmation is open');
       document.dialog.querySelector('[data-modal="confirm"]').fire('click');
+    },
+    cancel() {
+      assert.ok(document.dialog, 'a confirmation is open');
+      document.dialog.querySelector('[data-modal="cancel"]').fire('click');
     },
     assertIsolated() {
       assert.equal(localStorage.data.get(FOREIGN_KEY), foreign);
@@ -219,6 +224,8 @@ test('the confirmed placement uses all 25 real 2024 questions and waits for the 
   h.advance(5000);
   release();
   await h.settle();
+  h.api.render();
+  await h.settle();
   const s = h.api.state.activeSession;
   assert.ok(s);
   assert.equal(s.kind, 'placement');
@@ -230,7 +237,38 @@ test('the confirmed placement uses all 25 real 2024 questions and waits for the 
   h.assertIsolated();
 });
 
-test('answers, guesses and cumulative question time survive a same-browser reload', async () => {
+test('leaving during initial paper preparation cancels the pending test instead of starting a clock later', async () => {
+  for (const leaving of ['home', 'hidden']) {
+    let finishPreload;
+    const gate = new Promise(resolve => { finishPreload = resolve; });
+    const h = harness({preload: () => gate});
+    h.submitName('Synthetic preparation learner');
+    const pending = h.api.startSession('placement', h.api.placementIds(), 'Synthetic pending placement', {year: 2024});
+    await h.settle();
+    assert.equal(h.preloads.length, 1);
+    assert.equal(h.api.state.activeSession, null);
+    h.advance(5000);
+    if (leaving === 'home') h.navigate('#home');
+    else {
+      h.document.hidden = true;
+      h.emit('visibilitychange');
+      h.document.hidden = false;
+      h.emit('visibilitychange');
+    }
+    const selectedRoute = h.location.hash;
+    finishPreload(); await pending; await h.settle();
+    assert.equal(h.api.state.activeSession, null, leaving + ' cancels a pending preparation even if the page is visible again');
+    assert.equal(h.location.hash, selectedRoute, 'late source loading cannot navigate the learner into a test');
+    assert.notEqual(h.location.hash, '#session');
+    h.advance(3600000); h.tick(); await h.settle();
+    assert.equal(h.api.state.activeSession, null);
+    assert.equal(h.api.state.sessions.length, 0);
+    assert.deepEqual(h.renderCalls, [], 'no active question or timer was started');
+    h.assertIsolated();
+  }
+});
+
+test('reload preserves answers, guesses and active time, and waits paused for an explicit resume', async () => {
   const h = harness();
   h.submitName('Synthetic learner');
   await h.api.startSession('placement', h.api.placementIds(), 'Synthetic placement', {year: 2024});
@@ -246,13 +284,26 @@ test('answers, guesses and cumulative question time survive a same-browser reloa
   assert.equal(saved.activeSession.answers[firstId], 'B');
   assert.equal(saved.activeSession.guesses[firstId], true);
   assert.equal(saved.activeSession.questionSeconds[firstId], 12.5);
-  const reloaded = harness({local: saved, hash: '#library'});
+  const reloaded = harness({local: saved, hash: '#library', startAt: NOW + 86400000});
   await reloaded.settle();
   assert.equal(reloaded.location.hash, '#session');
   assert.equal(reloaded.api.state.activeSession.answers[firstId], 'B');
   assert.equal(reloaded.api.state.activeSession.guesses[firstId], true);
   assert.equal(reloaded.api.state.activeSession.questionSeconds[firstId], 12.5);
-  assert.equal(reloaded.api.state.activeSession.deadline, saved.activeSession.deadline, 'reload does not reset the test deadline');
+  assert.equal(reloaded.api.state.activeSession.paused, true);
+  assert.equal(reloaded.api.state.activeSession.durationSeconds, 12.5);
+  assert.equal(reloaded.api.sessionTimer.remaining(reloaded.api.state.activeSession), 2387.5);
+  reloaded.advance(3600000);
+  reloaded.tick();
+  assert.equal(reloaded.api.state.activeSession.durationSeconds, 12.5, 'time with the page closed or waiting at Resume is excluded');
+  assert.equal(reloaded.api.state.activeSession.questionSeconds[firstId], 12.5);
+  assert.match(reloaded.html, /data-action="resume-session"/);
+  await reloaded.click('resume-session');
+  reloaded.api.render(); await reloaded.settle();
+  reloaded.advance(2500);
+  reloaded.api.saveState();
+  assert.equal(reloaded.api.state.activeSession.durationSeconds, 15);
+  assert.equal(reloaded.api.state.activeSession.questionSeconds[firstId], 15);
   assert.equal(reloaded.api.placementComplete(), false);
   h.assertIsolated(); reloaded.assertIsolated();
 });
@@ -507,4 +558,260 @@ test('switching back to automatic uses the learner recommendation without discar
   assert.equal(target.mode, 'auto');
   assert.deepEqual(plain(h.api.state.sessions), previousSessions);
   h.assertIsolated();
+});
+
+async function runningPlacement(options = {}) {
+  const h = harness(options);
+  h.submitName('Synthetic timer learner');
+  await h.api.startSession('placement', h.api.placementIds(), 'Synthetic timer placement', {year: 2024});
+  h.api.render(); await h.settle();
+  return h;
+}
+
+async function resume(h) {
+  await h.click('resume-session');
+  h.api.render();
+  await h.settle();
+}
+
+test('Home freezes both placement clocks and Continue resumes the saved question without charging time away', async () => {
+  const h = await runningPlacement();
+  const s = h.api.state.activeSession, firstId = s.questionIds[0];
+  h.advance(12250);
+  h.api.chooseAnswer('B');
+  await h.click('guess-question');
+  h.navigate('#home');
+  assert.equal(h.location.hash, '#home', 'an unfinished placement can return Home');
+  assert.equal(s.paused, true);
+  assert.equal(s.durationSeconds, 12.25);
+  assert.equal(s.questionSeconds[firstId], 12.25);
+  assert.equal(h.api.sessionTimer.remaining(s), 2387.75);
+  assert.match(h.html, /paused/i);
+  assert.match(h.html, /data-action="resume-session"/);
+  h.advance(7200000);
+  h.tick(); await h.settle();
+  assert.equal(h.api.state.activeSession.id, s.id, 'crossing the old wall deadline does not submit a paused test');
+  assert.equal(s.durationSeconds, 12.25);
+  assert.equal(s.questionSeconds[firstId], 12.25);
+  await resume(h);
+  assert.equal(h.location.hash, '#session');
+  assert.equal(s.paused, false);
+  assert.equal(s.answers[firstId], 'B');
+  assert.equal(s.guesses[firstId], true);
+  h.advance(7750);
+  h.api.saveState();
+  assert.equal(s.durationSeconds, 20);
+  assert.equal(s.questionSeconds[firstId], 20);
+  assert.equal(h.api.sessionTimer.remaining(s), 2380);
+  h.assertIsolated();
+});
+
+test('Pause freezes both clocks and blocks answer, guess, flag, navigation and keyboard edits until Resume', async () => {
+  const h = await runningPlacement();
+  const s = h.api.state.activeSession, firstId = s.questionIds[0];
+  h.api.chooseAnswer('A');
+  await h.click('guess-question');
+  h.advance(3500);
+  await h.click('pause-session');
+  assert.equal(s.paused, true);
+  assert.equal(s.durationSeconds, 3.5);
+  assert.equal(s.questionSeconds[firstId], 3.5);
+  const savedAnswers = plain({answers: s.answers, guesses: s.guesses, flags: s.flags, currentIndex: s.currentIndex});
+  assert.match(h.html, /data-action="resume-session"/);
+  assert.doesNotMatch(h.html, /data-action="answer"/, 'the paused screen does not expose an active question');
+  for (const [action, data] of [
+    ['answer', {letter: 'B'}], ['clear-answer', {}], ['guess-question', {}],
+    ['next-question', {}], ['jump-question', {index: '4'}], ['flag-question', {}]
+  ]) await h.click(action, data);
+  h.api.chooseAnswer('C');
+  h.api.jumpQuestion(2);
+  h.emit('keydown', {key: 'D', preventDefault() {}});
+  h.advance(90000); h.tick();
+  h.api.render(); await h.settle();
+  assert.deepEqual(plain({answers: s.answers, guesses: s.guesses, flags: s.flags, currentIndex: s.currentIndex}), savedAnswers);
+  assert.equal(s.durationSeconds, 3.5);
+  assert.equal(s.questionSeconds[firstId], 3.5);
+  await resume(h);
+  h.advance(2500);
+  h.api.saveState();
+  assert.equal(s.durationSeconds, 6);
+  assert.equal(s.questionSeconds[firstId], 6);
+  h.assertIsolated();
+});
+
+test('full AMC 8 papers and every AMC 10 practice mode exclude time on other pages from their session totals', async () => {
+  for (const kind of ['year', 'daily', 'practice', 'stretch']) {
+    const h = await placedLearner(20);
+    const ids = kind === 'year'
+      ? plain(h.context.AMC8Engine.buildFullPaper(allQuestions(h), 2019))
+      : [h.context.AMC10_BANK.questions.find(q => q.number === (kind === 'stretch' ? 16 : 10)).id];
+    await h.api.startSession(kind, ids, 'Synthetic ' + kind, kind === 'year' ? {year: 2019} : {});
+    h.api.render(); await h.settle();
+    const s = h.api.state.activeSession;
+    h.advance(4250);
+    h.navigate('#settings');
+    assert.equal(s.paused, true, kind + ' pauses when leaving the session');
+    assert.equal(s.durationSeconds, 4.25);
+    h.advance(86400000); h.tick(); await h.settle();
+    assert.equal(s.durationSeconds, 4.25);
+    assert.equal(s.questionSeconds[ids[0]], 4.25);
+    await resume(h);
+    h.advance(7250);
+    await h.api.submitSession(true);
+    const completed = h.api.state.sessions.find(session => session.id === s.id);
+    assert.ok(completed, kind + ' can finish after a pause');
+    assert.equal(completed.durationSeconds, 11.5, kind + ' records active time only');
+    assert.equal(completed.questionSeconds[ids[0]], 11.5);
+    h.assertIsolated();
+  }
+});
+
+test('hidden tabs and page exits pause both clocks and do not restart merely when the page is shown', async () => {
+  for (const event of ['visibilitychange', 'window:pagehide']) {
+    const h = await runningPlacement();
+    const s = h.api.state.activeSession, id = s.questionIds[0];
+    h.advance(2750);
+    if (event === 'visibilitychange') h.document.hidden = true;
+    h.emit(event);
+    assert.equal(s.paused, true);
+    assert.equal(s.durationSeconds, 2.75);
+    assert.equal(s.questionSeconds[id], 2.75);
+    h.advance(120000); h.tick();
+    h.document.hidden = false;
+    h.emit(event === 'visibilitychange' ? 'visibilitychange' : 'window:pageshow');
+    h.advance(30000); h.tick();
+    assert.equal(s.paused, true, 'showing the page still requires an explicit Resume');
+    assert.equal(s.durationSeconds, 2.75);
+    assert.equal(s.questionSeconds[id], 2.75);
+    await resume(h);
+    h.advance(1250); h.api.saveState();
+    assert.equal(s.durationSeconds, 4);
+    assert.equal(s.questionSeconds[id], 4);
+    h.assertIsolated();
+  }
+});
+
+test('a timed test expires after 40 minutes of active work, including after a long pause', async () => {
+  const h = await runningPlacement();
+  const s = h.api.state.activeSession, id = s.questionIds[0];
+  h.api.chooseAnswer('A');
+  h.advance(60000); h.tick();
+  await h.click('pause-session');
+  assert.equal(h.api.sessionTimer.remaining(s), 2340);
+  h.advance(86400000); h.tick(); await h.settle();
+  assert.equal(h.api.state.activeSession.id, s.id);
+  await resume(h);
+  h.advance(2339000); h.tick(); await h.settle();
+  assert.equal(h.api.state.activeSession.id, s.id);
+  assert.equal(h.api.sessionTimer.remaining(s), 1);
+  h.advance(2000); h.tick(); await h.settle();
+  assert.equal(h.api.state.activeSession, null);
+  const completed = h.api.state.sessions.find(session => session.id === s.id);
+  assert.ok(completed);
+  assert.equal(completed.durationSeconds, 2400, 'a late interval callback cannot add more than the allotted active time');
+  assert.equal(completed.questionSeconds[id], 2400);
+  assert.equal(completed.answers[id], 'A');
+  h.assertIsolated();
+});
+
+test('a Pause click during PDF rendering cannot be undone by a late renderer completion', async () => {
+  let finishRender;
+  const gate = new Promise(resolve => { finishRender = resolve; });
+  const h = await runningPlacement({renderQuestion: () => gate});
+  const s = h.api.state.activeSession;
+  h.advance(10000);
+  await h.click('pause-session');
+  finishRender(); await h.settle();
+  h.advance(60000); h.tick();
+  assert.equal(s.paused, true);
+  assert.equal(s.durationSeconds, 0, 'neither PDF loading nor paused time counts toward the session');
+  assert.equal(Object.values(s.questionSeconds).reduce((sum, seconds) => sum + seconds, 0), 0);
+  await resume(h);
+  h.advance(3000); h.api.saveState();
+  assert.equal(s.durationSeconds, 3);
+  assert.equal(s.questionSeconds[s.questionIds[0]], 3);
+  h.assertIsolated();
+});
+
+test('submission confirmation excludes dialog time and Cancel resumes the same saved clocks', async () => {
+  const h = await runningPlacement();
+  const s = h.api.state.activeSession, id = s.questionIds[0];
+  h.advance(3000);
+  const pending = h.api.submitSession(false);
+  await h.settle();
+  assert.ok(h.document.dialog);
+  h.advance(30000); h.tick();
+  assert.equal(h.api.sessionTimer.seconds(s), 3);
+  assert.equal(s.questionSeconds[id], 3);
+  h.cancel(); await pending; await h.settle();
+  h.advance(2000);
+  const finishing = h.api.submitSession(false);
+  await h.settle();
+  h.advance(5000); h.tick();
+  h.confirm(); await finishing;
+  const completed = h.api.state.sessions.find(session => session.id === s.id);
+  assert.equal(completed.durationSeconds, 5);
+  assert.equal(completed.questionSeconds[id], 5);
+  h.assertIsolated();
+});
+
+test('restoring a backup preserves active time and leaves an unfinished test paused', async () => {
+  const original = await runningPlacement();
+  const s = original.api.state.activeSession, id = s.questionIds[0];
+  original.api.chooseAnswer('C');
+  await original.click('guess-question');
+  original.advance(8750);
+  original.navigate('#home');
+  const backup = JSON.parse(original.localStorage.data.get(KEY));
+  const h = await placedLearner(10);
+  h.navigate('#settings');
+  h.advance(86400000);
+  const text = JSON.stringify(backup);
+  const event = {target: {files: [{size: Buffer.byteLength(text), text: async () => text}], value: 'synthetic-backup.json'}};
+  const restoring = h.api.importBackup(event);
+  await h.settle(); h.confirm(); await restoring;
+  h.api.render(); await h.settle();
+  const restored = h.api.state.activeSession;
+  assert.equal(restored.paused, true);
+  assert.equal(restored.durationSeconds, 8.75);
+  assert.equal(restored.questionSeconds[id], 8.75);
+  assert.equal(restored.answers[id], 'C');
+  assert.equal(restored.guesses[id], true);
+  h.advance(3600000); h.tick();
+  assert.equal(restored.durationSeconds, 8.75);
+  await resume(h);
+  h.advance(1250); h.api.saveState();
+  assert.equal(restored.durationSeconds, 10);
+  assert.equal(restored.questionSeconds[id], 10);
+  original.assertIsolated(); h.assertIsolated();
+});
+
+test('legacy active sessions keep recorded work and ignore an expired wall-clock deadline during migration', async () => {
+  const original = await runningPlacement();
+  const legacy = plain(original.api.state);
+  const s = legacy.activeSession, id = s.questionIds[0];
+  delete s.timerVersion; delete s.paused;
+  s.startedAt = new Date(NOW - 86400000).toISOString();
+  s.deadline = NOW - 1000;
+  s.lastTickAt = NOW - 3600000;
+  s.durationSeconds = 0;
+  s.questionSeconds = {[id]: 42.75};
+  s.answers[id] = 'E';
+  s.guesses[id] = true;
+  const h = harness({local: legacy, hash: '#home', startAt: NOW + 86400000});
+  await h.settle();
+  const restored = h.api.state.activeSession;
+  assert.ok(restored, 'a stale legacy deadline must not auto-submit existing work');
+  assert.equal(restored.timerVersion, 2);
+  assert.equal(restored.paused, true);
+  assert.equal(restored.durationSeconds, 42.75);
+  assert.equal(restored.answers[id], 'E');
+  assert.equal(restored.guesses[id], true);
+  h.advance(3600000); h.tick();
+  assert.equal(restored.durationSeconds, 42.75);
+  await resume(h);
+  h.advance(7250); h.api.saveState();
+  assert.equal(restored.durationSeconds, 50);
+  assert.equal(restored.questionSeconds[id], 50);
+  original.assertIsolated(); h.assertIsolated();
 });

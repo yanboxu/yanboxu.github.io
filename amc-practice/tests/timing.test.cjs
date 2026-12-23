@@ -134,3 +134,149 @@ test('switching session objects never mixes timing records even when question ID
   assert.equal(next.questionSeconds.q1, 8);
   assert.throws(() => tracker.start(next, 'missing'), /current session/);
 });
+
+function sessionClock(overrides = {}) {
+  let monotonic = 0, wall = 100000;
+  const clocks = {now: () => monotonic, wallNow: () => wall};
+  const tracker = Timing.createSessionTracker(clocks);
+  const session = {id: 'active-study', questionIds: ['q1', 'q2'], questionSeconds: {}, timed: false, timerVersion: 2, paused: false, durationSeconds: 0, ...overrides};
+  return {
+    tracker, session,
+    advance(ms) { monotonic += ms; wall += ms; },
+    monotonic(ms) { monotonic = ms; }, wall(ms) { wall = ms; },
+    freshTracker() { return Timing.createSessionTracker(clocks); },
+    questionTracker() { return Timing.createTracker(clocks); }
+  };
+}
+
+test('active session time preserves fractions and repeated flushes or starts cannot double count', () => {
+  const env = sessionClock();
+  assert.equal(env.tracker.seconds(env.session), 0);
+  assert.equal(env.tracker.start(env.session), true);
+  env.advance(125);
+  assert.equal(env.tracker.seconds(env.session), 0.125);
+  assert.equal(env.session.durationSeconds, 0, 'displaying the live clock does not change saved progress');
+  assert.equal(env.tracker.flush(), 0.125);
+  assert.equal(env.tracker.flush(), 0.125);
+  assert.equal(env.tracker.start(env.session), true);
+  env.advance(375);
+  assert.equal(env.tracker.stop(), 0.5);
+  assert.equal(env.tracker.stop(), null);
+  assert.equal(env.tracker.isRunning(env.session), false);
+  assert.equal(env.tracker.remaining(env.session), Infinity, 'untimed practice has no countdown');
+});
+
+test('pause and an overnight reload preserve the full remaining active-time allowance', () => {
+  const env = sessionClock({timed: true});
+  assert.equal(env.tracker.start(env.session), true);
+  assert.equal(env.session.deadline, 2500000);
+  env.advance(90500);
+  env.tracker.stop(); env.session.paused = true;
+  const saved = JSON.parse(JSON.stringify(env.session));
+  assert.equal(saved.durationSeconds, 90.5);
+  assert.equal(saved.deadline, undefined, 'a paused session has no advancing wall deadline');
+  env.advance(86400000);
+  const restored = env.freshTracker();
+  assert.equal(restored.seconds(saved), 90.5);
+  assert.equal(restored.remaining(saved), 2309.5);
+  assert.equal(restored.start(saved), false, 'only the controller can explicitly resume');
+  saved.paused = false;
+  assert.equal(restored.start(saved), true);
+  assert.equal(saved.deadline, 88900000);
+  env.advance(500);
+  restored.stop();
+  assert.equal(saved.durationSeconds, 91);
+  assert.equal(restored.remaining(saved), 2309);
+});
+
+test('only active intervals consume the 40-minute test and late callbacks cannot exceed it', () => {
+  const env = sessionClock({timed: true, durationSeconds: 2395});
+  env.tracker.start(env.session);
+  env.advance(2000);
+  env.tracker.stop(); env.session.paused = true;
+  env.advance(600000);
+  assert.equal(env.tracker.remaining(env.session), 3);
+  env.session.paused = false;
+  env.tracker.start(env.session);
+  env.advance(10000);
+  assert.equal(env.tracker.seconds(env.session), 2400);
+  assert.equal(env.tracker.remaining(env.session), 0);
+  assert.equal(env.tracker.isRunning(env.session), false);
+  assert.equal(env.tracker.stop(), 2400);
+  assert.equal(env.tracker.start(env.session), false);
+});
+
+test('question and session trackers share the fresh countdown after a long pause', () => {
+  const env = sessionClock({timed: true, durationSeconds: 2395});
+  const question = env.questionTracker();
+  env.tracker.start(env.session); question.start(env.session, 'q1');
+  env.advance(1250);
+  question.stop(); env.tracker.stop(); env.session.paused = true;
+  env.advance(86400000);
+  assert.equal(question.seconds(env.session, 'q1'), 1.25);
+  env.session.paused = false;
+  env.tracker.start(env.session); question.start(env.session, 'q2');
+  env.advance(10000);
+  assert.equal(question.stop(), 3.75);
+  assert.equal(env.tracker.stop(), 2400);
+  assert.equal(env.session.questionSeconds.q1 + env.session.questionSeconds.q2, 5);
+});
+
+test('session time ignores wall-clock changes and never recounts a backward monotonic interval', () => {
+  const env = sessionClock({timed: true});
+  env.tracker.start(env.session);
+  env.advance(2000); env.tracker.flush();
+  env.wall(900000000);
+  assert.equal(env.tracker.remaining(env.session), 2398);
+  assert.equal(env.tracker.isRunning(env.session), true);
+  env.monotonic(1000); env.tracker.flush();
+  env.monotonic(3000);
+  assert.equal(env.tracker.stop(), 3);
+  env.wall(0); env.tracker.start(env.session);
+  env.advance(1000);
+  assert.equal(env.tracker.stop(), 4);
+});
+
+test('switching sessions keeps their clocks separate and completed results cannot be restarted', () => {
+  const env = sessionClock();
+  const other = {...env.session, id: 'other-study', durationSeconds: 7};
+  env.tracker.start(env.session); env.advance(2000);
+  env.tracker.start(other); env.advance(1000); env.tracker.stop();
+  assert.equal(env.session.durationSeconds, 2);
+  assert.equal(other.durationSeconds, 8);
+  other.submittedAt = '2026-12-22T18:00:00.000Z';
+  assert.equal(env.tracker.start(other), false);
+  env.advance(10000);
+  assert.equal(other.durationSeconds, 8);
+});
+
+test('legacy active clocks migrate from measured work instead of an already expired wall deadline', () => {
+  const legacy = {id: 'old-study', questionIds: ['q1', 'q2'], questionSeconds: {q1: 10.25, q2: 20.5}, durationSeconds: 0,
+    timed: true, startedAt: '2020-01-01T00:00:00Z', deadline: 1000, lastTickAt: 999999999};
+  assert.equal(Timing.prepareSessionClock(legacy), legacy);
+  assert.equal(legacy.timerVersion, 2);
+  assert.equal(legacy.paused, true);
+  assert.equal(legacy.durationSeconds, 30.75);
+  assert.equal(legacy.deadline, undefined);
+  assert.equal(legacy.lastTickAt, undefined);
+  const clock = Timing.createSessionTracker();
+  assert.equal(clock.remaining(legacy), 2369.25);
+  assert.equal(clock.start(legacy), false);
+  const withDuration = {...legacy, timerVersion: undefined, durationSeconds: 50.5};
+  Timing.prepareSessionClock(withDuration);
+  assert.equal(withDuration.durationSeconds, 50.5, 'already recorded session time is not discarded');
+  const capped = {...legacy, timerVersion: undefined, durationSeconds: 3000};
+  Timing.prepareSessionClock(capped);
+  assert.equal(capped.durationSeconds, 2400);
+});
+
+test('migration does not rewrite completed history or a clock already using active time', () => {
+  const completed = {id: 'old-result', submittedAt: '2026-12-22T18:00:00Z', timed: true, durationSeconds: 2500, deadline: 1000};
+  const oldCopy = {...completed};
+  assert.equal(Timing.prepareSessionClock(completed), completed);
+  assert.deepEqual(completed, oldCopy);
+  const current = {id: 'active', timerVersion: 2, paused: false, durationSeconds: 2.25, timed: false, questionSeconds: {q1: 50}};
+  const currentCopy = {...current};
+  Timing.prepareSessionClock(current);
+  assert.deepEqual(current, currentCopy, 'only the controller changes the pause flag of a v2 clock');
+});
