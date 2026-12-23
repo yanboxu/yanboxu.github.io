@@ -9,13 +9,54 @@ A shareable, local-only practice site for learners preparing for AMC 8.
 1. Enter a first name or nickname. No account, email address, or sign-in is needed.
 2. Read the placement instructions, then start the complete 2024 AMC 8 paper:
    25 original questions, in their original order, with 40 minutes.
-3. Review the result and begin the adaptive daily practice. The studio keeps
-   AMC 8 papers as complete tests and uses selected AMC 10 bridge, core, and
-   stretch questions for practice.
+3. Review the result and its recommended practice target, then begin adaptive
+   daily practice. The studio keeps AMC 8 papers as complete tests and uses
+   AMC 10 questions #1–18 for foundation, bridge, core, and stretch practice.
 
 The learner's name is remembered on this browser. Answers, guessed-answer
 marks, question times, notes, daily plans, and unfinished sessions are saved
 locally. Reloading resumes an unfinished test; its original deadline continues.
+
+## Practice targets
+
+**Settings → Practice target** offers Automatic and four manual choices:
+
+| Target skills | Eligible AMC 10 positions |
+| --- | --- |
+| AMC 8 #1–10 | #1–3 |
+| AMC 8 #10–15 | #4–6 |
+| AMC 8 #15–20 | #7–10 |
+| AMC 8 #20–25 | #10–18: regular #10–15, stretch #16–18 |
+
+These are broad training ranges, not official or statistically calibrated
+equivalences between contest question numbers. Questions keep their original
+contest, year, form, number, answer choices, and source diagrams. All #1–18
+questions are available in the bank, including items with unfamiliar algebra
+or geometry; a target range is guidance, not a prerequisite guarantee.
+
+Automatic starts with the latest completed full AMC 8 assessment. It checks
+confident correct answers in the non-overlapping blocks #1–10, #11–15, and
+#16–20, and starts at the first block below 80%. If all three are secure, it
+recommends the #20–25 target. A correct answer marked as guessed is scored
+correctly but does not establish confident mastery. Practice results can then
+adjust the automatic recommendation. Advancing one target needs at least 10
+distinct questions from the current range across at least two sessions, with
+at least 8 of the latest 10 correct without a reported guess. Practice before
+the latest assessment is not used to override its new starting point. Repeated
+attempts at the same question do not count as separate questions. Later weaker
+results can return the recommendation toward the assessment starting point;
+a manual target remains fixed.
+
+A manual choice fixes the eligible range. Daily sets, topic practice, reviews
+selected for new sets, and the individual question browser stay within that
+range. Weaker topics and due reviews receive more attention. Stretch questions
+are available only in the #20–25 target; daily sets retain a small, readiness-
+gated stretch allowance, while explicit stretch sessions are optional.
+
+Changing a target updates new practice. It does not replace an already started
+set, change past answers or timings, or alter an AMC 8 paper. Older progress
+backups without a target setting default to Automatic. The setting is saved
+only in this browser and is included in local export/import backups.
 
 ## Local data only
 
@@ -50,8 +91,9 @@ send the child's study records in those requests.
 
 ## Content and attribution
 
-The archive contains 375 AMC 8 records from 15 completed contests and 214
-selected AMC 10 practice records. Original question PDFs are loaded from
+The archive contains 375 AMC 8 records from 15 completed contests and all
+396 AMC 10 questions #1–18 from 22 A/B papers in 2015–2025. For 2021, the
+collection uses the spring A/B papers. Original question PDFs are loaded from
 LIVE by Po-Shen Loh. Problems are © Mathematical Association of America;
 PDF typesetting and hosting are credited to LIVE. This independent practice
 tool is not endorsed by MAA or LIVE. Worked solutions open at their source.
@@ -81,6 +123,11 @@ command is `node --test tests/*.test.cjs`. The included Python launcher serves
 that checkout at `http://127.0.0.1:8770` by default. Its browser storage is
 separate from the hosted site. Use a local export/import to transfer progress.
 
-Publish runtime files, the verification tests, the two answer-key audits,
-licenses, and this README only. Do not publish student progress or credentials.
+Publish runtime files, the verification tests, question-reference indexes,
+source and answer-key audits, maintenance tools, licenses, and this README.
+Do not publish student progress, credentials, downloaded PDFs, or cached source
+question text. The AMC 10 builder in `tools/build_amc10_bank.py` supports both
+the development checkout and this published folder layout. It requires
+PyMuPDF and is not needed to run the website. Its source cache must stay outside
+the repository.
 The PDF.js runtime, fonts, and decoder assets retain their bundled licenses.

@@ -1,0 +1,25 @@
+# Local preview configuration and development caches
+.openai/
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Credentials and local configuration
+.env
+.env.*
+
+# Personal study history and downloaded source documents
+albert-amc8-progress-*.json
+amc-practice-progress-*.json
+amc-practice-recovery-*.json
+amc-practice-studio-progress-*.json
+progress.json
+progress-backups/
+*.pdf
+
+# Exported archives are distributed separately from source
+*.zip
+*.bundle

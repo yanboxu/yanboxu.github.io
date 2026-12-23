@@ -75,3 +75,20 @@ body:has(.welcome-page) .toast{left:50%}
 @media(max-width:960px){.welcome-layout{gap:38px;margin-top:48px}.welcome-card{padding:28px}.nav-unlock-note{padding:10px 0 0;font-size:.73rem}.welcome-page{padding:30px 26px}}
 @media(max-width:740px){.welcome-page{padding:25px 20px 30px}.welcome-layout{grid-template-columns:1fr;gap:28px;margin:35px 0 28px;max-width:480px}.welcome-intro h1{font-size:2.55rem;max-width:none;margin:18px 0 15px}.welcome-intro>p{font-size:.96rem;max-width:38ch;margin-bottom:0}.welcome-steps{display:none}.welcome-card{padding:26px}.welcome-brand{font-size:.98rem}.welcome-brand .brand-mark{width:38px;height:38px;font-size:1.05rem}.welcome-footer{font-size:.72rem;line-height:1.6}.welcome-card h2{font-size:1.35rem}.welcome-privacy{margin-top:23px;padding-top:20px}}
 @media(max-width:420px){.welcome-page{padding:22px 16px}.welcome-intro h1{font-size:2.3rem}.welcome-card{padding:24px 21px}.welcome-layout{margin-top:30px}.welcome-backup-link{font-size:.73rem}}
+
+/* A visible practice target, with enough room for touch controls on tablets. */
+.practice-target-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin:22px 0}
+.practice-target-bar>div{min-width:0;flex:1}
+.practice-target-bar> .button{flex-shrink:0;min-height:44px}
+.practice-target-bar h2{font-size:1.08rem;margin:0 0 12px}
+.target-summary>.pill{margin:0 10px 8px 0}
+.target-summary>strong{font-size:1rem;display:inline-block;margin-bottom:8px}
+.target-summary p{margin:3px 0 0;line-height:1.6}
+.target-summary .target-recommendation{margin-top:9px;color:var(--muted)}
+.target-summary .target-recommendation strong{color:var(--navy);font-weight:650}
+.practice-target-settings{padding:18px;border:1px solid #d7e3f4;border-radius:12px;background:#f7faff;min-width:0}
+.practice-target-settings select{min-height:46px;width:100%}
+#practice-target-preview{margin-top:16px}
+.practice-target-settings>.help{margin:14px 0 0;font-size:.76rem;line-height:1.65;color:var(--muted)}
+.practice-start-grid select{min-height:44px}
+@media(max-width:740px){.practice-target-bar{flex-direction:column;gap:14px;margin:18px 0}.practice-target-bar> .button{align-self:flex-start}.target-summary>.pill{display:table;margin-bottom:9px}.target-summary>strong{font-size:.94rem}.practice-target-settings{padding:15px}.practice-start-grid .practice-controls{grid-template-columns:minmax(0,1fr)}}
