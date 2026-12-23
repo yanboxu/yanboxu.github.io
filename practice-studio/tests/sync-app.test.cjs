@@ -36,7 +36,8 @@ function storage(values = {}) {
   const data = new Map(Object.entries(values)), calls = [];
   return {
     getItem(key) { calls.push({kind: 'read', key}); return data.has(key) ? data.get(key) : null; },
-    setItem(key, value) { calls.push({kind: 'write', key}); data.set(key, String(value)); },
+    failWrites: false,
+    setItem(key, value) { calls.push({kind: 'write', key}); if (this.failWrites) throw new Error('Synthetic storage quota error'); data.set(key, String(value)); },
     removeItem(key) { calls.push({kind: 'remove', key}); data.delete(key); }, data, calls
   };
 }
@@ -830,4 +831,236 @@ test('opt-in private sync round-trips a paused GPT mock without embedding genera
   assert.equal(restored.api.state.activeSession.paused,true);
   assert.deepEqual(clone(restored.api.state.activeSession.questionIds),ids);
   assert.equal(restored.api.state.activeSession.answers[id],'B');
+});
+
+
+test('End session immediately stops both clocks and archives partial work without completion credit', async () => {
+  const h = await runningPlacement();
+  const s = h.api.state.activeSession, first = s.questionIds[0], second = s.questionIds[1];
+  h.advance(8750); h.api.chooseAnswer('B');
+  await h.click('guess-question'); await h.click('flag-question');
+  h.api.jumpQuestion(1); await h.settle(); h.advance(1250);
+  const pending = h.click('end-session'); await h.settle();
+  assert.match(h.document.dialog.innerHTML, /End this session\?/);
+  assert.match(h.document.dialog.innerHTML, /will not count as a completed test or change practice recommendations/);
+  assert.equal(s.paused, true); assert.equal(s.durationSeconds, 10);
+  assert.equal(s.questionSeconds[first], 8.75); assert.equal(s.questionSeconds[second], 1.25);
+  h.advance(3600000); h.tick(); await h.api.submitSession(true);
+  assert.equal(h.api.state.activeSession.id, s.id, 'expiry cannot submit while termination is open');
+  assert.equal(s.durationSeconds, 10);
+  h.confirm(); await pending; h.api.render(); await h.settle();
+  assert.equal(h.api.state.activeSession, null);
+  const ended = h.api.state.sessions.find(item => item.id === s.id);
+  assert.ok(ended.endedAt); assert.equal(ended.submittedAt, undefined);
+  assert.equal(ended.answers[first], 'B'); assert.equal(ended.guesses[first], true);
+  assert.deepEqual(Array.from(ended.flags), [first]); assert.equal(ended.currentIndex, 1);
+  assert.equal(ended.durationSeconds, 10); assert.equal(ended.questionSeconds[second], 1.25);
+  const stats = h.context.AMC8Engine.summarize(allQuestions(h), h.api.state);
+  assert.equal(stats.placementComplete, false); assert.equal(stats.uniqueAttempted, 0);
+  assert.equal(h.location.hash, '#home');
+  h.navigate('#review/' + ended.id);
+  assert.match(h.html, /Saved work &amp; review|Saved work & review/);
+  assert.match(h.html, /Ended early · Not scored/); assert.match(h.html, /Flagged/);
+  assert.doesNotMatch(h.html, /score-circle|Session completed|out of 25|Invalid Date/);
+  const saved = JSON.parse(h.localStorage.data.get(KEY));
+  assert.equal(saved.activeSession, null); assert.equal(saved.sessions.at(-1).id, ended.id);
+  assert.deepEqual(h.outbound, []);
+});
+
+test('cancelling End session keeps answers and clocks paused until an explicit Resume', async () => {
+  const h = await runningPlacement();
+  const s = h.api.state.activeSession, id = s.questionIds[0];
+  h.advance(3250); h.api.chooseAnswer('D');
+  const pending = h.click('end-session'); await h.settle();
+  h.advance(45000); h.tick();
+  h.cancel(); await pending; await h.settle();
+  assert.equal(h.api.state.activeSession.id, s.id); assert.equal(s.answers[id], 'D');
+  assert.equal(s.paused, true); assert.match(h.html, /Session paused/);
+  assert.match(h.html, /data-action="end-session"/);
+  h.advance(60000); h.tick(); assert.equal(s.durationSeconds, 3.25);
+  assert.equal(h.api.state.sessions.length, 0);
+  await resume(h); h.advance(1750); h.api.saveState();
+  assert.equal(s.durationSeconds, 5); assert.equal(s.questionSeconds[id], 5);
+});
+
+test('End session is available from the paused view and Home and permits a fresh placement', async () => {
+  for (const where of ['pause', 'home']) {
+    const h = await runningPlacement();
+    const old = h.api.state.activeSession;
+    h.advance(2000); h.api.chooseAnswer('C');
+    if (where === 'pause') await h.click('pause-session'); else h.navigate('#home');
+    assert.match(h.html, /data-action="end-session"/);
+    const pending = h.click('end-session'); await h.settle(); h.confirm(); await pending;
+    h.api.render();
+    assert.equal(h.api.state.activeSession, null);
+    const next = h.click('start-placement'); await h.settle();
+    assert.match(h.document.dialog.innerHTML, /Ready to begin/);
+    h.confirm(); await next; h.api.render(); await h.settle();
+    assert.equal(h.api.state.activeSession.kind, 'placement');
+    assert.notEqual(h.api.state.activeSession.id, old.id);
+    assert.equal(h.api.state.sessions.find(s => s.id === old.id).submittedAt, undefined);
+  }
+});
+
+test('a failed archive write restores the same paused active session and can be retried', async () => {
+  const h = await runningPlacement();
+  const s = h.api.state.activeSession, id = s.questionIds[0];
+  h.advance(6500); h.api.chooseAnswer('A'); await h.click('guess-question');
+  const pending = h.click('end-session'); await h.settle();
+  h.localStorage.failWrites = true; h.confirm(); await pending; await h.settle();
+  assert.equal(h.api.state.activeSession, s);
+  assert.equal(s.paused, true); assert.equal(s.answers[id], 'A'); assert.equal(s.guesses[id], true);
+  assert.equal(s.durationSeconds, 6.5); assert.equal(s.questionSeconds[id], 6.5);
+  assert.equal(h.api.state.sessions.length, 0);
+  assert.equal(JSON.parse(h.localStorage.data.get(KEY)).activeSession.id, s.id);
+  h.advance(50000); h.tick(); assert.equal(s.durationSeconds, 6.5);
+  h.localStorage.failWrites = false;
+  const retry = h.click('end-session'); await h.settle(); h.confirm(); await retry;
+  assert.equal(h.api.state.activeSession, null); assert.equal(h.api.state.sessions.length, 1);
+  assert.equal(h.api.state.sessions[0].answers[id], 'A');
+});
+
+test('a session changed during the End dialog is not ended by stale confirmation', async () => {
+  const h = await runningPlacement();
+  const original = h.api.state.activeSession;
+  const pending = h.click('end-session'); await h.settle();
+  const replacement = {...original, id: 'synthetic-newer-session', answers: {[original.questionIds[0]]: 'E'}, paused: true};
+  h.api.state.activeSession = replacement;
+  h.confirm(); await pending; await h.settle();
+  assert.equal(h.api.state.activeSession.id, replacement.id);
+  assert.equal(h.api.state.activeSession.answers[original.questionIds[0]], 'E');
+  assert.equal(h.api.state.sessions.length, 0);
+  assert.equal(h.api.state.activeSession.paused, true);
+});
+
+test('an intervening local-tab write cannot be overwritten by End session', async () => {
+  const h = await runningPlacement();
+  const s = h.api.state.activeSession;
+  h.advance(4250); h.api.chooseAnswer('C');
+  const pending = h.click('end-session'); await h.settle();
+  const remote = JSON.parse(h.localStorage.data.get(KEY));
+  remote.activeSession.answers[s.questionIds[1]] = 'D';
+  const remoteText = JSON.stringify(remote); h.localStorage.data.set(KEY, remoteText);
+  h.confirm(); await pending; await h.settle();
+  assert.equal(h.api.studyBlocked(), true);
+  assert.equal(h.localStorage.data.get(KEY), remoteText);
+  assert.equal(h.api.state.activeSession.id, s.id);
+  assert.equal(h.api.state.activeSession.answers[s.questionIds[0]], 'C');
+  assert.equal(h.api.state.activeSession.durationSeconds, 4.25);
+  assert.equal(h.api.state.sessions.length, 0);
+});
+
+test('late question rendering cannot revive an ended session or restart a cancelled End dialog', async () => {
+  for (const outcome of ['end', 'cancel']) {
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const h = await runningPlacement({renderQuestion: () => gate});
+    const s = h.api.state.activeSession;
+    const pending = h.click('end-session'); await h.settle();
+    release(); await h.settle(); h.advance(60000); h.tick();
+    if (outcome === 'end') h.confirm(); else h.cancel();
+    await pending; await h.settle(); h.advance(60000); h.tick();
+    assert.equal(s.durationSeconds, 0);
+    if (outcome === 'end') assert.equal(h.api.state.activeSession, null);
+    else { assert.equal(h.api.state.activeSession.id, s.id); assert.equal(s.paused, true); }
+  }
+});
+
+test('choosing another mock offers one combined end-and-start dialog and preserves only actual exposure', async () => {
+  const h = await placedLearner(10);
+  const E = h.context.AMC8Engine;
+  await h.api.startSession('mock', E.buildMockPaper(allQuestions(h), 1), 'GPT-generated Mock 01', {mockNumber: 1});
+  h.api.render(); await h.settle();
+  const old = h.api.state.activeSession;
+  h.advance(2500); h.api.chooseAnswer('B'); h.navigate('#mocks');
+  const pending = h.click('start-mock', {mock: '2'}); await h.settle();
+  assert.match(h.document.dialog.innerHTML, /End this session\?/);
+  assert.match(h.document.dialog.innerHTML, /End and start new/);
+  assert.match(h.document.dialog.innerHTML, /GPT-generated Mock 02/);
+  h.confirm(); await pending; h.api.render(); await h.settle();
+  const current = h.api.state.activeSession;
+  assert.equal(h.document.dialog, null, 'there is no second start confirmation');
+  assert.equal(current.mockNumber, 2); assert.notEqual(current.id, old.id);
+  assert.equal(current.questionIds.length, 25); assert.equal(current.durationSeconds, 0);
+  assert.equal(h.api.state.sessions.find(s => s.id === old.id).submittedAt, undefined);
+  h.navigate('#mocks');
+  const firstCard = h.html.match(/<article class="problem-card generated-mock-card">[\s\S]*?<\/article>/)[0];
+  assert.match(firstCard, /Partly seen/); assert.match(firstCard, /Previously practiced: 1 of 25/);
+  assert.doesNotMatch(firstCard, /Completed|Latest mock practice result/);
+  h.navigate('#progress');
+  assert.match(h.html, /Ended early · saved work/);
+  assert.doesNotMatch(h.html, /Invalid Date/);
+});
+
+test('replacement daily and topic sets keep the equal source mix and captured selectors', async () => {
+  const h = await placedLearner(0);
+  h.navigate('#daily'); await h.click('start-daily'); h.api.render(); await h.settle();
+  const first = h.api.state.activeSession;
+  h.advance(1000); h.api.chooseAnswer('A'); h.navigate('#daily');
+  const restarting = h.click('start-daily'); await h.settle(); h.confirm(); await restarting;
+  h.api.render(); await h.settle();
+  const second = h.api.state.activeSession;
+  assert.notEqual(second.id, first.id); assert.equal(second.kind, 'daily');
+  assert.equal(second.questionIds.length % 2, 0);
+  assert.equal(second.questionIds.filter(id => id.startsWith('amc8-original-')).length, second.questionIds.length / 2);
+  assert.deepEqual(Array.from(h.api.state.dailyPlans[second.date].questionIds), Array.from(second.questionIds));
+  h.navigate('#library');
+  h.document.getElementById('practice-count').value = '6';
+  h.document.getElementById('practice-topic').value = 'Arithmetic';
+  const selecting = h.click('start-practice-set'); await h.settle();
+  h.document.getElementById('practice-count').value = '20';
+  h.document.getElementById('practice-topic').value = 'Geometry';
+  h.confirm(); await selecting; h.api.render(); await h.settle();
+  const current = h.api.state.activeSession;
+  assert.equal(current.kind, 'practice'); assert.equal(current.questionIds.length, 6);
+  const questions = current.questionIds.map(id => allQuestions(h).find(q => q.id === id));
+  assert.ok(questions.every(q => q.topic === 'Arithmetic'));
+  assert.equal(questions.filter(h.context.AMC8Engine.isGpt).length, 3);
+  assert.equal(questions.filter(h.context.AMC8Engine.isAmc10).length, 3);
+  assert.equal(h.api.state.sessions.filter(s => s.endedAt).length, 2);
+});
+
+test('an empty prospective topic cannot end the current session', async () => {
+  const h = await placedLearner(0);
+  h.navigate('#daily'); await h.click('start-daily'); h.api.render(); await h.settle();
+  const old = h.api.state.activeSession;
+  h.navigate('#library');
+  h.document.getElementById('practice-count').value = '6';
+  h.document.getElementById('practice-topic').value = 'Synthetic unavailable topic';
+  await h.click('start-practice-set'); await h.settle();
+  assert.equal(h.document.dialog, null);
+  assert.equal(h.api.state.activeSession.id, old.id);
+  assert.equal(h.api.state.sessions.filter(s => s.endedAt).length, 0);
+});
+
+test('leaving during replacement paper preparation cannot resurrect either old or new test', async () => {
+  let release, calls = 0;
+  const gate = new Promise(resolve => { release = resolve; });
+  const h = await runningPlacement({preload: () => ++calls === 1 ? Promise.resolve() : gate});
+  const old = h.api.state.activeSession;
+  h.advance(1750); h.api.chooseAnswer('B');
+  const pending = h.click('start-placement'); await h.settle();
+  h.confirm(); await pending; await h.settle();
+  assert.equal(h.api.state.activeSession, null, 'the replacement clock waits for its PDF');
+  assert.equal(h.api.state.sessions.find(s => s.id === old.id).durationSeconds, 1.75);
+  h.navigate('#home'); const route = h.location.hash;
+  release(); await h.settle(); h.advance(60000); h.tick(); await h.settle();
+  assert.equal(h.api.state.activeSession, null); assert.equal(h.location.hash, route);
+  assert.equal(h.api.state.sessions.length, 1);
+});
+
+
+test('ending a connected personal session syncs only the archived learner record and retains the connection', async () => {
+  const h = harness({local: progress(true), fullUI: true, fullBank: true});
+  await h.boot; await h.settle();
+  const pending = h.click('end-session'); await h.settle(); h.confirm(); await pending;
+  await h.settle(); if (h.api.inFlight) await h.api.inFlight;
+  assert.equal(h.api.state.activeSession, null);
+  assert.ok(h.api.state.sessions[0].endedAt); assert.equal(h.api.state.sessions[0].submittedAt, undefined);
+  assert.ok(h.api.meta); assert.equal(h.api.token, 'synthetic-test-token');
+  assert.ok(h.network.writes.length > 0);
+  const sent = h.network.writes.at(-1).sent;
+  assert.equal(sent.activeSession, null); assert.ok(sent.sessions[0].endedAt);
+  assert.equal(sent.sessions[0].submittedAt, undefined);
+  assert.ok(!JSON.stringify(sent).includes('synthetic-test-token'));
 });

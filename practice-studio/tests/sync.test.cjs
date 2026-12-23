@@ -152,6 +152,61 @@ test('write uses a sanitized snapshot, fixed private path and compare-and-swap S
   assert.deepEqual(result, {sha: nextSha, branch: 'learning/one', updatedAt: envelope.updatedAt});
 });
 
+test('an ended GPT mock round-trips through private sync with partial answers and time but no score, content, or token', async () => {
+  const mockBank = Array.from({length: 25}, (_, index) => ({
+    id: 'amc8-original-01-' + String(index + 1).padStart(2, '0'),
+    contest: 'GPT', sourceType: 'gpt-generated', generated: true,
+    mockNumber: 1, number: index + 1, answer: 'A', topic: 'Arithmetic', band: Math.ceil((index + 1) / 5),
+    statement: 'Synthetic problem content must stay in the bank: ' + index,
+    solution: 'Synthetic worked solution must stay in the bank: ' + index
+  }));
+  const ids = mockBank.map(q => q.id);
+  const validateMock = value => {
+    const checked = Engine.validateImport(value, mockBank);
+    if (!checked.ok) throw new Error(checked.errors.join(' '));
+    return checked.state;
+  };
+  const state = Engine.defaultState();
+  state.profile.name = 'Synthetic mock learner';
+  state.activeSession = {
+    id: 'partial-generated-mock', kind: 'mock', mockNumber: 1, label: 'GPT-generated Mock 01',
+    questionIds: ids, answers: {[ids[0]]: 'A', [ids[1]]: 'C'},
+    guesses: {[ids[0]]: true, [ids[1]]: false}, flags: [ids[1]],
+    startedAt: '2026-12-22T15:00:00.000Z', durationSeconds: 43.75,
+    questionSeconds: {[ids[0]]: 15.125, [ids[1]]: 28.625},
+    timed: true, timerVersion: 2, paused: true, currentIndex: 2
+  };
+  const endedAt = '2026-12-22T15:02:00.000Z';
+  const ended = Engine.endSession(state, state.activeSession, endedAt);
+  const expected = validateMock(ended);
+  const writer = mock([privateRepo(), json({content: {sha: nextSha}})], {validate: validateMock});
+  await writer.client.write(config, token, ended, sha);
+  const putBody = JSON.parse(writer.calls[1].init.body);
+  const text = Buffer.from(putBody.content, 'base64').toString('utf8');
+  const envelope = JSON.parse(text);
+  assert.ok(!text.includes(token));
+  assert.doesNotMatch(text, /Synthetic problem content|Synthetic worked solution|"statement"|"solution"|"diagramSvg"|"questionHtml"/);
+  const reader = mock([privateRepo(), json(file(envelope, {sha: nextSha}))], {validate: validateMock});
+  const restored = (await reader.client.read(config, token)).state;
+  assert.deepEqual(restored, expected);
+  assert.equal(restored.activeSession, null);
+  assert.equal(restored.sessions.length, 1);
+  const partial = restored.sessions[0];
+  assert.equal(partial.endedAt, endedAt);
+  assert.equal(Object.hasOwn(partial, 'submittedAt'), false);
+  assert.equal(partial.paused, true);
+  assert.deepEqual(partial.answers, state.activeSession.answers);
+  assert.deepEqual(partial.guesses, state.activeSession.guesses);
+  assert.deepEqual(partial.flags, [ids[1]]);
+  assert.deepEqual(partial.questionSeconds, state.activeSession.questionSeconds);
+  assert.equal(partial.durationSeconds, 43.75);
+  assert.equal(partial.currentIndex, 2);
+  const summary = Engine.summarize(mockBank, restored);
+  assert.equal(summary.sessionCount, 0);
+  assert.equal(summary.attempts, 0);
+  assert.equal(summary.placementComplete, false);
+});
+
 test('a new file omits SHA only when expectedSha is explicitly null; writes recheck privacy', async () => {
   const {client, calls} = mock([privateRepo(), json({content: {sha: nextSha}}, 201), json({private: false, default_branch: 'main'})]);
   await client.write(config, token, sample(), null);
