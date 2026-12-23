@@ -105,7 +105,7 @@ function harness({values = {}, local, qa = '', hash = '#home', failWrites = fals
   };
   sandbox.window = sandbox;
   const context = vm.createContext(sandbox);
-  for (const file of ['engine.js', 'timing.js', 'data.js', 'amc10-data.js']) vm.runInContext(source(file), context, {filename: file});
+  for (const file of ['engine.js', 'timing.js', 'data.js', 'amc10-data.js', 'gpt-data.js', 'gpt-questions.js']) vm.runInContext(source(file), context, {filename: file});
   context.AMC8Viewer = {
     async preload(questions) { preloads.push(plain(questions)); if (preload) await preload(); return {done: 1, total: 1}; },
     async render(question) { renderCalls.push(question.id); if (renderQuestion) await renderQuestion(question); return {ok: true}; },
@@ -193,7 +193,7 @@ test('name entry rejects blanks, trims valid input and leads to placement withou
 test('direct routes and start actions cannot skip the initial placement', async () => {
   const h = harness();
   h.submitName('Synthetic learner');
-  for (const route of ['#home', '#daily', '#library', '#papers', '#progress', '#review/invented']) {
+  for (const route of ['#home', '#daily', '#library', '#papers', '#mocks', '#progress', '#review/invented']) {
     h.navigate(route);
     assert.equal(h.location.hash, '#placement');
     assert.match(h.html, /data-action="start-placement"/);
@@ -202,6 +202,7 @@ test('direct routes and start actions cannot skip the initial placement', async 
   await h.api.startSession('practice', [id], 'Synthetic bypass');
   await h.click('practice-question', {id});
   await h.click('start-daily');
+  await h.click('start-mock', {mock: '1'});
   assert.equal(h.api.state.activeSession, null);
   assert.deepEqual(plain(h.api.state.dailyPlans), {}, 'a blocked daily action creates no plan');
   h.navigate('#settings');
@@ -456,7 +457,7 @@ function changeTarget(h, practiceTarget) {
 }
 
 function allQuestions(h) {
-  return [...h.context.AMC8_BANK.questions, ...h.context.AMC10_BANK.questions];
+  return [...h.context.AMC8_BANK.questions, ...h.context.AMC10_BANK.questions, ...h.context.GPT_BANK.questions];
 }
 
 test('placement results guide beginners and stronger learners to different practice targets', async () => {
@@ -491,8 +492,8 @@ test('manual target settings survive reload and filter the real question browser
   const ids = [...reloaded.html.matchAll(/data-action="practice-question"\s+data-id="([^"]+)"/g)].map(match => match[1]);
   assert.ok(ids.length > 0, 'the narrowed browser still offers real questions');
   for (const id of ids) {
-    const q = reloaded.context.AMC10_BANK.questions.find(question => question.id === id);
-    assert.ok(q && q.number >= 1 && q.number <= 3, 'every displayed question is inside the manual target');
+    const q = allQuestions(reloaded).find(question => question.id === id);
+    assert.ok(q && reloaded.context.AMC8Engine.questionInPracticeTarget(q, target), 'every displayed question stays inside its source-specific manual target');
   }
   h.assertIsolated(); reloaded.assertIsolated();
 });
@@ -513,7 +514,9 @@ test('an out-of-range individual question or stretch action cannot bypass the se
   const inside = h.context.AMC10_BANK.questions.find(q => q.number === 1);
   await h.click('practice-question', {id: inside.id});
   await h.settle();
-  assert.deepEqual(plain(h.api.state.activeSession.questionIds), [inside.id]);
+  assert.equal(h.api.state.activeSession.questionIds.length, 2);
+  assert.ok(h.api.state.activeSession.questionIds.includes(inside.id));
+  assert.equal(h.api.state.activeSession.questionIds.filter(id => h.context.GPT_BANK.questions.some(q => q.id === id)).length, 1);
   h.assertIsolated();
 });
 
@@ -539,8 +542,8 @@ test('a target change preserves a started daily set and applies to the following
   const next = h.context.AMC8Engine.buildDailyPlan(allQuestions(h), h.api.state, '2026-12-23');
   assert.ok(next.questionIds.length > 0);
   for (const id of next.questionIds) {
-    const q = h.context.AMC10_BANK.questions.find(question => question.id === id);
-    assert.ok(q && q.number >= 10 && q.number <= 18);
+    const q = allQuestions(h).find(question => question.id === id);
+    assert.ok(q && h.context.AMC8Engine.questionInPracticeTarget(q, h.context.AMC8Engine.resolvePracticeTarget(allQuestions(h), h.api.state)));
   }
   const saved = JSON.parse(h.localStorage.data.get(KEY));
   assert.equal(saved.activeSession.guesses[firstId], true);
@@ -814,4 +817,80 @@ test('legacy active sessions keep recorded work and ignore an expired wall-clock
   assert.equal(restored.durationSeconds, 50);
   assert.equal(restored.questionSeconds[id], 50);
   original.assertIsolated(); h.assertIsolated();
+});
+
+
+test('all15 GPT mocks are labeled and a complete mock renders locally, pauses, reloads, and reveals solutions only after submission', async () => {
+  const h = await placedLearner(0);
+  h.navigate('#mocks');
+  assert.equal((h.html.match(/data-action="start-mock"/g) || []).length, 15);
+  assert.match(h.html, /GPT-generated mock tests/);
+  assert.match(h.html, /Previously practiced: 0 of 25/);
+  const beforePreloads = h.preloads.length;
+  const pending = h.click('start-mock', {mock: '1'});
+  await h.settle(); h.confirm(); await pending;
+  h.api.render(); await h.settle();
+  const s = h.api.state.activeSession, id = s.questionIds[0];
+  assert.equal(s.kind, 'mock'); assert.equal(s.mockNumber, 1);
+  assert.equal(s.timed, true); assert.equal(s.questionIds.length, 25);
+  assert.ok(s.questionIds.every((qid, i) => qid === 'amc8-original-01-' + String(i + 1).padStart(2, '0')));
+  assert.equal(h.preloads.length, beforePreloads, 'a GPT mock never enters source-PDF preparation');
+  assert.match(h.document.getElementById('active-question').innerHTML, /GPT-generated/);
+  assert.doesNotMatch(h.html, /gpt-worked-solution|data-gpt-solution-id/);
+  const q = h.context.GPT_BANK.questions.find(item => item.id === id);
+  h.api.chooseAnswer(q.answer); await h.click('guess-question'); h.advance(2500);
+  h.navigate('#home');
+  assert.equal(s.paused, true); assert.equal(s.durationSeconds, 2.5);
+  h.advance(3600000); h.tick(); assert.equal(s.durationSeconds, 2.5);
+  const reloaded = harness({local: plain(h.api.state), hash: '#session'});
+  await reloaded.settle();
+  assert.equal(reloaded.api.state.activeSession.mockNumber, 1);
+  assert.equal(reloaded.api.state.activeSession.paused, true);
+  assert.deepEqual(plain(reloaded.api.state.activeSession.questionIds), plain(s.questionIds));
+  assert.equal(reloaded.api.state.activeSession.guesses[id], true);
+  await resume(h); h.advance(1500); await h.api.submitSession(true);
+  h.api.render(); await h.settle();
+  assert.match(h.html, /GPT-generated full mock/);
+  assert.match(h.html, /practice score out of 25/);
+  const completed = h.api.state.sessions.find(item => item.id === s.id);
+  assert.equal(completed.durationSeconds, 4); assert.equal(completed.questionSeconds[id], 4);
+  assert.equal(h.context.AMC8Engine.scoreSession(allQuestions(h), completed).guessedCorrect, 1);
+  await h.click('toggle-review', {id}); await h.settle();
+  assert.match(h.html, /data-gpt-solution-id="amc8-original-01-01"/);
+  assert.match(h.html, /GPT-generated worked solution/);
+  h.assertIsolated(); reloaded.assertIsolated();
+});
+
+test('an odd saved preference remains intact while a new daily set displays and starts an equal source mix', async () => {
+  const h = await placedLearner(0);
+  h.api.state.profile.dailyCount = 5; h.api.saveState();
+  const history = plain(h.api.state.sessions);
+  h.navigate('#daily');
+  assert.match(h.html, /3 GPT-generated · 3 AMC 10/);
+  assert.equal(h.api.state.profile.dailyCount, 5, 'viewing a new plan does not rewrite a saved preference');
+  await h.click('start-daily'); h.api.render(); await h.settle();
+  const s = h.api.state.activeSession;
+  assert.equal(s.questionIds.length, 6);
+  assert.equal(s.questionIds.filter(id => h.context.GPT_BANK.questions.some(q => q.id === id)).length, 3);
+  assert.equal(s.questionIds.filter(id => h.context.AMC10_BANK.questions.some(q => q.id === id)).length, 3);
+  assert.deepEqual(plain(h.api.state.sessions), history);
+  assert.match(h.html, /3 GPT-generated · 3 AMC 10/);
+  h.assertIsolated();
+});
+
+test('a chosen GPT problem starts a same-topic pair with one AMC10 companion and no official AMC8 question', async () => {
+  const h = await placedLearner(0);
+  const q = h.context.GPT_BANK.questions.find(item => item.id === 'amc8-original-01-01');
+  h.navigate('#library');
+  assert.match(h.html, /Practice pair/);
+  await h.click('practice-question', {id:q.id, practiceTier:'all'});
+  h.api.render(); await h.settle();
+  const s = h.api.state.activeSession;
+  assert.equal(s.questionIds.length, 2); assert.equal(s.questionIds[0], q.id);
+  const chosen = s.questionIds.map(id => allQuestions(h).find(item => item.id === id));
+  assert.equal(chosen.filter(h.context.AMC8Engine.isGpt).length, 1);
+  assert.equal(chosen.filter(h.context.AMC8Engine.isAmc10).length, 1);
+  assert.ok(chosen.every(item => item.topic === q.topic));
+  assert.match(h.html, /1 GPT-generated · 1 AMC 10/);
+  h.assertIsolated();
 });

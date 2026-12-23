@@ -4,8 +4,8 @@ const test = require('node:test');
 const {runtimeFile} = require('./paths.cjs');
 const Engine = require(runtimeFile('engine.js'));
 
-// Deliberately content-free metadata fixtures. No generated mathematics is used
-// by the app or its tests; the production bank is supplied separately.
+// Content-free metadata fixtures exercise selection and state behavior.
+// The real and GPT-generated production banks are validated separately.
 const years = [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2022, 2023, 2024, 2025, 2026];
 const amc8 = years.flatMap((year, y) => Array.from({length: 25}, (_, i) => ({
   id: `amc8-${year}-${String(i + 1).padStart(2, '0')}`,
@@ -19,8 +19,17 @@ const amc10 = [2022, 2023, 2024, 2025].flatMap((year, y) => ['A', 'B'].flatMap((
   topic: Engine.TOPICS[(i + y + l) % 5], band: i < 3 ? 1 : i < 7 ? 2 : i < 9 ? 3 : i < 15 ? 4 : 5,
   practiceTier: i < 7 ? 'foundation' : i < 9 ? 'bridge' : i < 15 ? 'core' : 'stretch'
 }))));
-const bank = amc8.concat(amc10);
+const gpt = years.flatMap((patternYear, m) => Array.from({length: 25}, (_, i) => ({
+  id: `amc8-original-${String(m + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`,
+  contest: 'GPT', sourceType: 'gpt-generated', sourceLabel: 'GPT-generated', generated: true,
+  mockNumber: m + 1, patternYear, number: i + 1, answer: 'ABCDE'[(i + m) % 5],
+  topic: Engine.TOPICS[(i + m) % 5], band: Math.ceil((i + 1) / 5),
+  practiceTier: i < 10 ? 'foundation' : i < 15 ? 'bridge' : 'core', stretchEligible: i >= 20,
+  statement: 'Synthetic metadata fixture.', choices: ['First', 'Second', 'Third', 'Fourth', 'Fifth'], solution: 'Synthetic checker fixture.'
+})));
+const bank = amc8.concat(amc10, gpt);
 const lookup = new Map(bank.map(q => [q.id, q]));
+const isPractice = q => Engine.isGpt(q) || Engine.isAmc10(q);
 const wrong = q => q.answer === 'A' ? 'B' : 'A';
 function session(id, items, answers, date = '2026-12-21', kind = 'practice') {
   return {id, kind, label: id, questionIds: items.map(q => q.id), answers,
@@ -114,7 +123,7 @@ test('weak topics receive more new practice than equally observed strong topics'
   const geometry = newQuestions.filter(q => q.topic === 'Geometry').length;
   const algebra = newQuestions.filter(q => q.topic === 'Algebra').length;
   assert.ok(geometry > algebra, `Geometry ${geometry}, Algebra ${algebra}`);
-  assert.ok(plan.questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+  assert.ok(plan.questionIds.every(id => isPractice(lookup.get(id))));
   const summary = Engine.summarize(bank, state, '2026-12-22');
   assert.ok(summary.topicStats.find(row => row.topic === 'Geometry').needsWork);
 });
@@ -125,10 +134,10 @@ test('all AMC 8 papers stay out of daily practice, including in the final week a
   for (const date of ['2026-12-22', '2027-01-13', '2027-01-14', '2027-01-21']) {
     const plan = Engine.buildDailyPlan(bank, state, date);
     assert.equal(plan.count, 10);
-    assert.ok(plan.questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+    assert.ok(plan.questionIds.every(id => isPractice(lookup.get(id))));
   }
   state.profile.reserveRecent = false;
-  assert.ok(Engine.buildDailyPlan(bank, state, '2026-12-22').questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+  assert.ok(Engine.buildDailyPlan(bank, state, '2026-12-22').questionIds.every(id => isPractice(lookup.get(id))));
   assert.equal(Engine.buildDailyPlan(amc8, state, '2026-12-22').count, 0, 'missing AMC 10 data never falls back to AMC 8');
 });
 
@@ -253,7 +262,7 @@ test('new daily plans replace old AMC 8 plans while an active or completed legac
   const state = Engine.defaultState();
   state.dailyPlans[legacy.date] = legacy;
   const replaced = Engine.buildDailyPlan(bank, state, legacy.date);
-  assert.ok(replaced.questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+  assert.ok(replaced.questionIds.every(id => isPractice(lookup.get(id))));
   assert.deepEqual(state.dailyPlans[legacy.date], legacy, 'selector does not mutate stored state');
   const active = session('legacy-active', amc8.slice(0, 10), {}, legacy.date, 'daily');
   delete active.submittedAt; active.date = legacy.date;
@@ -265,10 +274,10 @@ test('new daily plans replace old AMC 8 plans while an active or completed legac
   const completed = {...active, submittedAt: '2026-12-22T15:20:00.000Z'};
   const doneState = Engine.recordSession(state, completed);
   assert.deepEqual(Engine.buildDailyPlan(bank, doneState, legacy.date), legacy);
-  assert.ok(Engine.buildDailyPlan(bank, doneState, '2026-12-23').questionIds.every(id => Engine.isAmc10(lookup.get(id))));
+  assert.ok(Engine.buildDailyPlan(bank, doneState, '2026-12-23').questionIds.every(id => isPractice(lookup.get(id))));
 });
 
-test('stretch is limited to one daily question and needs successful recent AMC 10 core evidence', () => {
+test('stretch is limited to one daily question and needs successful recent core practice evidence', () => {
   let state = targetState();
   const tier = id => Engine.practiceTierOf(lookup.get(id));
   assert.equal(Engine.buildDailyPlan(bank, state, '2026-12-22').questionIds.filter(id => tier(id) === 'stretch').length, 0);
@@ -292,9 +301,9 @@ test('manual practice stays in the requested tier and target and honors topic fi
     const state = targetState(tier === 'foundation' ? 'amc8-1-10' : tier === 'bridge' ? 'amc8-15-20' : 'amc8-20-25');
     const options = {tier, count: 5, topic: 'Geometry', date: '2026-12-22'};
     const result = Engine.buildPracticeSet(bank, state, options);
-    assert.ok(result.count > 0 && result.count <= 5);
+    assert.ok(result.count > 0 && result.count <= 6);
     assert.equal(new Set(result.questionIds).size, result.count);
-    assert.ok(result.questionIds.every(id => Engine.isAmc10(lookup.get(id)) && tier === Engine.practiceTierOf(lookup.get(id)) && lookup.get(id).topic === 'Geometry'));
+    assert.ok(result.questionIds.every(id => isPractice(lookup.get(id)) && (tier === 'stretch' && Engine.isGpt(lookup.get(id)) ? lookup.get(id).number >= 21 : tier === Engine.practiceTierOf(lookup.get(id))) && lookup.get(id).topic === 'Geometry'));
     assert.deepEqual(result, Engine.buildPracticeSet(bank.slice().reverse(), state, options));
   }
   assert.throws(() => Engine.buildPracticeSet(bank, Engine.defaultState(), {tier: 'invented'}), /Choose/);
@@ -529,7 +538,7 @@ test('automatic progression requires distinct confident practice over multiple s
   assert.equal(recommended.id, 'amc8-10-15');
   assert.equal(recommended.source, 'performance');
   assert.match(recommended.reason, /10 distinct/);
-  assert.ok(Engine.buildDailyPlan(bank, state, '2026-12-22').questionIds.every(id => [4, 5, 6].includes(lookup.get(id).number)));
+  assert.ok(Engine.buildDailyPlan(bank, state, '2026-12-22').questionIds.every(id => Engine.questionInPracticeTarget(lookup.get(id), 'amc8-10-15')));
   state.profile.practiceTarget = 'amc8-1-10';
   const chosen = Engine.resolvePracticeTarget(bank, state);
   assert.equal(chosen.id, 'amc8-1-10');
@@ -565,7 +574,7 @@ test('manual ranges constrain every daily and practice candidate, including over
     for (const tier of ['all', 'foundation', 'bridge', 'core', 'stretch']) {
       const practice = Engine.buildPracticeSet(bank, state, {tier, count: 25, date: '2026-12-22'});
       assert.ok(practice.questionIds.every(id => Engine.questionInPracticeTarget(lookup.get(id), target)), target.id + ' ' + tier);
-      if (tier === 'all') assert.ok(practice.questionIds.every(id => lookup.get(id).number <= 15), 'regular practice excludes optional stretch');
+      if (tier === 'all') assert.ok(practice.questionIds.every(id => Engine.isGpt(lookup.get(id)) || lookup.get(id).number <= 15), 'regular AMC 10 practice excludes optional stretch');
       if (tier === 'stretch' && target.amc10Max < 16) { assert.equal(practice.count, 0); assert.match(practice.summary, /Settings/); }
     }
   }
@@ -574,12 +583,12 @@ test('manual ranges constrain every daily and practice candidate, including over
 test('a small target pool never borrows out-of-range questions when it is exhausted', () => {
   const state = targetState('amc8-1-10');
   state.profile.dailyCount = 25;
-  const smallBank = amc8.concat(amc10.filter(q => q.number > 3 || q.exam === '2022A'));
+  const smallBank = amc8.concat(gpt, amc10.filter(q => q.number > 3 || q.exam === '2022A'));
   const plan = Engine.buildDailyPlan(smallBank, state, '2026-12-22');
-  assert.equal(plan.count, 3);
-  assert.ok(plan.questionIds.every(id => lookup.get(id).number <= 3));
+  assert.equal(plan.count, 6);
+  assert.ok(plan.questionIds.every(id => Engine.questionInPracticeTarget(lookup.get(id), 'amc8-1-10')));
   const practice = Engine.buildPracticeSet(smallBank, state, {count: 25, date: '2026-12-22'});
-  assert.equal(practice.count, 3);
+  assert.equal(practice.count, 6);
   const exhausted = addSession(state, 'today-foundation', amc10.filter(q => q.number <= 3 && q.exam === '2022A'), () => true, '2026-12-22');
   assert.equal(Engine.buildDailyPlan(smallBank, exhausted, '2026-12-22').count, 0);
 });
@@ -591,16 +600,16 @@ test('unstarted daily plans refresh on target, mode, count, or new assessment ch
   assert.deepEqual(Engine.buildDailyPlan(bank, state, date), first);
   state.profile.practiceTarget = 'amc8-20-25';
   const harder = Engine.buildDailyPlan(bank, state, date);
-  assert.ok(harder.questionIds.every(id => lookup.get(id).number >= 10));
+  assert.ok(harder.questionIds.every(id => Engine.questionInPracticeTarget(lookup.get(id), 'amc8-20-25')));
   assert.notEqual(harder.policySignature, first.policySignature);
   state.dailyPlans[date] = harder;
   state.profile.dailyCount = 5;
   const shorter = Engine.buildDailyPlan(bank, state, date);
-  assert.equal(shorter.count, 5);
+  assert.equal(shorter.count, 6);
   state.dailyPlans[date] = shorter;
   state.profile.practiceTarget = 'auto';
   const automatic = Engine.buildDailyPlan(bank, state, date);
-  assert.ok(automatic.questionIds.every(id => lookup.get(id).number <= 3));
+  assert.ok(automatic.questionIds.every(id => Engine.questionInPracticeTarget(lookup.get(id), 'amc8-1-10')));
   assert.equal(automatic.practiceTargetMode, 'auto');
   state.dailyPlans[date] = automatic;
   const assessed = addSession(state, 'new-placement', amc8.filter(q => q.year === 2024), () => true, '2026-12-21', 'placement');
@@ -608,7 +617,7 @@ test('unstarted daily plans refresh on target, mode, count, or new assessment ch
   assert.equal(updated.practiceTargetId, 'amc8-20-25');
   const legacy = {...harder}; delete legacy.policyVersion; delete legacy.policySignature;
   state.dailyPlans[date] = legacy;
-  assert.ok(Engine.buildDailyPlan(bank, state, date).questionIds.every(id => lookup.get(id).number <= 3));
+  assert.ok(Engine.buildDailyPlan(bank, state, date).questionIds.every(id => Engine.questionInPracticeTarget(lookup.get(id), 'amc8-1-10')));
   assert.deepEqual(state.dailyPlans[date], legacy, 'the selector leaves the original plan object intact');
 });
 
@@ -648,4 +657,230 @@ test('old backups acquire Automatic targets and malformed new target settings ar
     assert.deepEqual(valid.state, state);
     for (const year of years) assert.deepEqual(Engine.buildFullPaper(bank, year).map(id => lookup.get(id).number), Array.from({length: 25}, (_, i) => i + 1));
   }
+});
+
+
+function assertBalancedPractice(result, expectedCount) {
+  if (expectedCount !== undefined) assert.equal(result.count, expectedCount);
+  const ids = result.questionIds;
+  const generated = ids.filter(id => /^amc8-original-/.test(id)).length;
+  const original = ids.filter(id => /^amc10-/.test(id)).length;
+  assert.equal(generated + original, ids.length, 'no real AMC 8 question enters a new practice set');
+  assert.equal(generated, original, 'source quotas are exact');
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(result.gptCount, generated);
+  assert.equal(result.amc10Count, original);
+}
+function generatedSession(id, mockNumber, correct = () => true, date = '2026-12-21') {
+  const items = gpt.filter(q => q.mockNumber === mockNumber);
+  const record = session(id, items, Object.fromEntries(items.map(q => [q.id, correct(q) ? q.answer : wrong(q)])), date, 'mock');
+  record.mockNumber = mockNumber;
+  return record;
+}
+
+test('generated source identity is explicit and can never collide with a real AMC 8 prefix', () => {
+  assert.equal(Engine.validateBank(bank).ok, true);
+  for (const q of gpt) {
+    assert.equal(Engine.isGpt(q), true);
+    assert.equal(Engine.isAmc8(q), false);
+    assert.equal(Engine.isAmc10(q), false);
+    assert.match(Engine.questionLabel(q), /^GPT-generated Mock \d\d #\d+$/);
+  }
+  assert.equal(Engine.isAmc8({id: 'amc8-original-01-01', contest: 'AMC8'}), false);
+  assert.equal(Engine.isAmc8({id: 'amc8-made-up'}), false);
+  for (const patch of [{sourceLabel: 'Official AMC8'}, {sourceType: 'official'}, {generated: false}, {mockNumber: 0}, {number: 26}, {choices: ['A','A','B','C','D']}, {statement: ''}]) {
+    const malformed = bank.map(q => q.id === gpt[0].id ? {...q,...patch} : q);
+    assert.equal(Engine.validateBank(malformed).ok, false, JSON.stringify(patch));
+  }
+  assert.equal(Engine.validateBank(bank.concat({...gpt[0], id:'another-generated-id'})).ok, false);
+});
+
+test('all fifteen generated full tests remain intact, ordered and separately scored', () => {
+  for (let mockNumber = 1; mockNumber <= 15; mockNumber++) {
+    const expected = gpt.filter(q => q.mockNumber === mockNumber).map(q => q.id);
+    const actual = Engine.buildMockPaper(bank.slice().reverse(), mockNumber);
+    assert.deepEqual(actual, expected);
+    const scored = Engine.scoreSession(bank, generatedSession('mock-'+mockNumber,mockNumber));
+    assert.equal(scored.total,25); assert.equal(scored.correct,25);
+    assert.equal(scored.contestBreakdown.find(row=>row.contest==='GPT').total,25);
+    assert.equal(scored.contestBreakdown.find(row=>row.contest==='AMC8').total,0);
+    assert.equal(scored.contestBreakdown.find(row=>row.contest==='AMC10').total,0);
+  }
+  assert.throws(()=>Engine.buildMockPaper(bank,16),/complete GPT-generated mock/);
+  assert.throws(()=>Engine.buildMockPaper(bank.filter(q=>q.id!==gpt[0].id),1),/every position/);
+  assert.throws(()=>Engine.buildMockPaper(amc8.concat(amc10),1),/every position/);
+  for(const year of years) assert.deepEqual(Engine.buildFullPaper(bank,year),amc8.filter(q=>q.year===year).map(q=>q.id));
+  assert.deepEqual(Engine.buildPlacement(bank),amc8.filter(q=>q.year===2024).map(q=>q.id));
+});
+
+test('every target and odd requested size produces equal practice quotas without changing saved preferences', () => {
+  for(const target of Engine.PRACTICE_TARGETS) for(const requested of [1,2,3,5,8,10,15,20,25]) {
+    const state=targetState(target.id);state.profile.dailyCount=requested;
+    const before=JSON.stringify(state);
+    const expected=Math.min(24,Math.ceil(requested/2)*2);
+    const daily=Engine.buildDailyPlan(bank,state,'2026-12-22');
+    const practice=Engine.buildPracticeSet(bank,state,{count:requested,date:'2026-12-22'});
+    assertBalancedPractice(daily,expected);assertBalancedPractice(practice,expected);
+    for(const result of [daily,practice]) assert.ok(result.questionIds.every(id=>Engine.questionInPracticeTarget(lookup.get(id),target)));
+    assert.equal(state.profile.dailyCount,requested);
+    assert.equal(JSON.stringify(state),before);
+  }
+  assert.equal(Engine.balancedPracticeCount(5),6);
+  assert.equal(Engine.balancedPracticeCount(25),24);
+  assert.equal(Engine.balancedPracticeCount(undefined,4),4);
+});
+
+test('sparse or one-source pools shorten equally and never borrow from another source or target', () => {
+  const state=targetState('amc8-1-10');state.profile.dailyCount=20;
+  const ten=amc10.filter(q=>q.number<=3).slice(0,3);
+  const generated=gpt.filter(q=>q.number<=10).slice(0,2);
+  const small=amc8.concat(ten,generated,amc10.filter(q=>q.number>3),gpt.filter(q=>q.number>10));
+  assertBalancedPractice(Engine.buildDailyPlan(small,state,'2026-12-22'),4);
+  assertBalancedPractice(Engine.buildPracticeSet(small,state,{count:20,date:'2026-12-22'}),4);
+  for(const missing of [amc8.concat(amc10),amc8.concat(gpt),amc8]) {
+    assertBalancedPractice(Engine.buildDailyPlan(missing,state,'2026-12-22'),0);
+    assertBalancedPractice(Engine.buildPracticeSet(missing,state,{count:20,date:'2026-12-22'}),0);
+  }
+  const exhausted=addSession(state,'today-amc',ten,()=>true,'2026-12-22');
+  assertBalancedPractice(Engine.buildDailyPlan(small,exhausted,'2026-12-22'),0);
+});
+
+test('topic and stretch practice preserve the exact split and the selected topic on both sides', () => {
+  for(const target of Engine.PRACTICE_TARGETS) for(const topic of Engine.TOPICS) {
+    const state=targetState(target.id);
+    const result=Engine.buildPracticeSet(bank,state,{count:10,topic,date:'2026-12-22'});
+    assertBalancedPractice(result);
+    assert.ok(result.count>0);
+    assert.ok(result.questionIds.every(id=>lookup.get(id).topic===topic && Engine.questionInPracticeTarget(lookup.get(id),target)));
+  }
+  const stretch=Engine.buildPracticeSet(bank,targetState(),{tier:'stretch',count:7,topic:'Geometry',date:'2026-12-22'});
+  assertBalancedPractice(stretch,8);
+  assert.ok(stretch.questionIds.every(id=>lookup.get(id).topic==='Geometry' && (/^amc8-original-/.test(id)?lookup.get(id).number>=21:lookup.get(id).number>=16)));
+  const noMatchingAmcTopic=bank.filter(q=>!(/^amc10-/.test(q.id)&&q.topic==='Geometry'));
+  const empty=Engine.buildPracticeSet(noMatchingAmcTopic,targetState(),{count:10,topic:'Geometry',date:'2026-12-22'});
+  assertBalancedPractice(empty,0);assert.match(empty.summary,/No matching pair/);
+});
+
+test('choosing one question creates an anchored pair with a matching opposite-source partner', () => {
+  const state=targetState('amc8-1-10');
+  for(const anchor of [amc10.find(q=>q.number===1),gpt.find(q=>q.number===3)]) {
+    const pair=Engine.buildPracticeSet(bank,state,{count:2,topic:anchor.topic,includeId:anchor.id,date:'2026-12-22'});
+    assertBalancedPractice(pair,2);assert.equal(pair.questionIds[0],anchor.id);
+    assert.ok(pair.questionIds.every(id=>lookup.get(id).topic===anchor.topic && Engine.questionInPracticeTarget(lookup.get(id),state.profile.practiceTarget)));
+    assert.match(pair.reasons[anchor.id],/chosen question/);
+  }
+  for(const includeId of ['unknown-id',gpt.find(q=>q.number===25).id,amc8[0].id]) {
+    const empty=Engine.buildPracticeSet(bank,state,{count:2,includeId,date:'2026-12-22'});
+    assertBalancedPractice(empty,0);assert.match(empty.summary,/does not match/);
+  }
+  const anchor=gpt.find(q=>q.number===2);
+  const noPartner=bank.filter(q=>!(/^amc10-/.test(q.id)&&q.number<=3&&q.topic===anchor.topic));
+  assertBalancedPractice(Engine.buildPracticeSet(noPartner,state,{count:2,topic:anchor.topic,includeId:anchor.id,date:'2026-12-22'}),0);
+  const hard=gpt.find(q=>q.number===25);
+  const stretchPair=Engine.buildPracticeSet(bank,targetState(),{count:2,tier:'stretch',topic:hard.topic,includeId:hard.id,date:'2026-12-22'});
+  assertBalancedPractice(stretchPair,2);assert.equal(stretchPair.questionIds[0],hard.id);
+});
+
+test('GPT guesses count as correct points while driving review and preventing mastery', () => {
+  const q=gpt.find(q=>q.number===3);
+  const guessed=session('gpt-lucky',[q],{[q.id]:q.answer},'2026-12-21');guessed.guesses={[q.id]:true};
+  let state=Engine.recordSession(targetState('amc8-1-10'),guessed);
+  assert.equal(Engine.scoreSession(bank,guessed).correct,1);
+  const next=Engine.buildDailyPlan(bank,state,'2026-12-22');assertBalancedPractice(next,10);
+  assert.ok(next.questionIds.includes(q.id));assert.match(next.reasons[q.id],/guessed answer/);
+  assert.equal(Engine.summarize(bank,state).topicStats.find(t=>t.topic===q.topic).adaptiveCorrect,0);
+  const recalled=session('gpt-recall',[q],{[q.id]:q.answer},'2026-12-22');recalled.guesses={[q.id]:false};
+  state=Engine.recordSession(state,recalled);
+  assert.equal(Engine.summarize(bank,state).topicStats.find(t=>t.topic===q.topic).adaptiveCorrect,1);
+  assert.ok(!Engine.buildDailyPlan(bank,state,'2026-12-24').questionIds.includes(q.id));
+  assert.ok(Engine.buildDailyPlan(bank,state,'2026-12-25').questionIds.includes(q.id));
+});
+
+test('mixed-source confident practice advances a target while the same guessed answers do not', () => {
+  const generated=gpt.filter(q=>q.number<=10).slice(0,6),original=amc10.filter(q=>q.number<=3).slice(0,6);
+  for(const guesses of [false,true]) {
+    let state=Engine.defaultState();
+    for(let n=0;n<2;n++) {
+      const items=generated.slice(n*3,n*3+3).concat(original.slice(n*3,n*3+3));
+      const record=session('mixed-'+n,items,Object.fromEntries(items.map(q=>[q.id,q.answer])),'2026-12-'+(20+n));
+      record.guesses=Object.fromEntries(items.map(q=>[q.id,guesses]));state=Engine.recordSession(state,record);
+    }
+    assert.equal(Engine.recommendPracticeTarget(bank,state).id,guesses?'amc8-1-10':'amc8-10-15');
+    assert.equal(Engine.summarize(bank,state).correct,12);
+  }
+});
+
+test('GPT mocks inform practice targets without pretending to complete official placement', () => {
+  const record=generatedSession('generated-assessment',3,q=>q.number<=10);
+  const state=Engine.recordSession(Engine.defaultState(),record);
+  const recommendation=Engine.recommendPracticeTarget(bank,state);
+  assert.equal(recommendation.id,'amc8-10-15');assert.equal(recommendation.source,'gpt-mock');
+  assert.match(recommendation.reason,/GPT-generated practice mock/);
+  assert.equal(Engine.summarize(bank,state).placementComplete,false);
+  const confident=generatedSession('generated-strong',4,()=>true,'2026-12-22');
+  confident.guesses=Object.fromEntries(confident.questionIds.slice(0,3).map(id=>[id,true]));
+  const guessed=Engine.recordSession(state,confident);
+  assert.equal(Engine.scoreSession(bank,confident).correct,25);
+  assert.equal(Engine.recommendPracticeTarget(bank,guessed).id,'amc8-1-10');
+});
+
+test('new mock sessions round-trip timers, guesses, notes and labels without changing schema', () => {
+  const record=generatedSession('full-gpt',2);
+  record.guesses={[record.questionIds[0]]:true};record.questionSeconds={[record.questionIds[0]]:14.125};
+  record.timerVersion=2;record.paused=true;record.durationSeconds=35.5;
+  let state=Engine.recordSession(Engine.defaultState(),record);
+  const active=generatedSession('unfinished-gpt',7);delete active.submittedAt;
+  active.currentIndex=3;active.guesses={[active.questionIds[3]]:false};active.timerVersion=2;active.paused=true;active.durationSeconds=101.25;
+  state.activeSession=active;state.notes[record.questionIds[0]]='Explain the ratio.';
+  state.profile.dailyCount=5;const plan=Engine.buildDailyPlan(bank,state,'2026-12-23');state.dailyPlans[plan.date]=plan;
+  const imported=Engine.validateImport(JSON.parse(JSON.stringify({state})),bank);
+  assert.equal(imported.ok,true,imported.errors.join(';'));assert.deepEqual(imported.state,state);
+  assert.equal(imported.state.schemaVersion,1);assert.equal(imported.state.profile.dailyCount,5);
+  assert.equal(imported.state.activeSession.mockNumber,7);assert.equal(plan.count,6);
+  for(const patch of [{mockNumber:0},{mockNumber:3},{mockNumber:undefined},{questionIds:record.questionIds.slice(0,24)},{questionIds:record.questionIds.slice().reverse()},{kind:'placement'},{kind:'year'}]) {
+    const invalid={...state,sessions:[{...record,...patch}],activeSession:null};
+    assert.equal(Engine.validateImport(invalid,bank).ok,false,JSON.stringify(patch));
+  }
+  const singleton=session('legacy-single',[gpt[0]],{[gpt[0].id]:gpt[0].answer});
+  assert.equal(Engine.validateImport(Engine.recordSession(Engine.defaultState(),singleton),bank).ok,true,'existing singleton practice records remain compatible');
+});
+
+test('old unstarted AMC10-only plans refresh into mixed plans, while active and completed sets stay frozen', () => {
+  const date='2026-12-22',items=amc10.filter(q=>q.number<=3).slice(0,5);
+  const old={date,questionIds:items.map(q=>q.id),reasons:{},targetBand:1,count:5,summary:'Existing set',policyVersion:1,policySignature:'targets-v1'};
+  const state=Engine.defaultState();state.dailyPlans[date]=old;
+  assertBalancedPractice(Engine.buildDailyPlan(bank,state,date),10);
+  const active=session('old-half-done',items,{[items[0].id]:items[0].answer},date,'daily');delete active.submittedAt;
+  active.date=date;active.guesses={[items[0].id]:true};active.questionSeconds={[items[0].id]:12.5};
+  state.activeSession=active;const before=JSON.stringify(state);
+  assert.deepEqual(Engine.buildDailyPlan(bank,state,date),old);assert.equal(JSON.stringify(state),before);
+  const finished=Engine.recordSession(state,{...active,submittedAt:date+'T16:00:00Z'});
+  assert.deepEqual(Engine.buildDailyPlan(bank,finished,date),old);
+  assertBalancedPractice(Engine.buildDailyPlan(bank,finished,'2026-12-23'),10);
+});
+
+
+test('the expanded production bank can retain one note per known question', () => {
+  const fs=require('node:fs'), vm=require('node:vm'), context={window:{}};
+  for(const file of ['data.js','amc10-data.js','gpt-data.js']) vm.runInNewContext(fs.readFileSync(runtimeFile(file),'utf8'),context);
+  const complete=JSON.parse(JSON.stringify(context.window.AMC8_BANK.questions.concat(context.window.AMC10_BANK.questions,context.window.GPT_BANK.questions)));
+  assert.equal(complete.length,1146);
+  assert.equal(Engine.validateBank(complete).ok,true,Engine.validateBank(complete).errors.join(';'));
+  for(const target of Engine.PRACTICE_TARGETS) {
+    const learner=targetState(target.id);
+    assertBalancedPractice(Engine.buildDailyPlan(complete,learner,'2026-12-23'),10);
+    for(const topic of Engine.TOPICS) {
+      const generated=complete.filter(q=>q.contest==='GPT'&&q.number>=target.amc8Min&&q.number<=target.amc8Max&&q.topic===topic);
+      const original=complete.filter(q=>q.contest==='AMC10'&&q.number>=target.amc10Min&&q.number<=Math.min(target.amc10Max,15)&&q.topic===topic);
+      const set=Engine.buildPracticeSet(complete,learner,{count:10,topic,date:'2026-12-23'});
+      assertBalancedPractice(set,2*Math.min(5,generated.length,original.length));
+    }
+  }
+  const state=Engine.defaultState();state.notes=Object.fromEntries(complete.map(q=>[q.id,'Review this known question.']));
+  const result=Engine.validateImport(state,complete);
+  assert.equal(result.ok,true,result.errors.join(';'));
+  assert.equal(Object.keys(result.state.notes).length,1146);
+  assert.deepEqual(result.state.notes,state.notes);
+  state.notes['outside-the-bank']='Unknown question';
+  assert.equal(Engine.validateImport(state,complete).ok,false);
 });
